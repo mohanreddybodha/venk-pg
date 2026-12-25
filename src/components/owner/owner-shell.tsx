@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowLeft,
   BedDouble,
   Home,
   Loader2,
@@ -191,6 +193,13 @@ export function OwnerShell() {
             Authorized owner email only
           </p>
         </div>
+        <Link
+          href="/"
+          className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--fg-muted)] transition hover:text-[var(--fg)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to home
+        </Link>
       </main>
     );
   }
