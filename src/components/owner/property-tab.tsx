@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Building2,
+  BedDouble,
   ChevronDown,
   ChevronRight,
   Loader2,
@@ -322,13 +322,9 @@ export function PropertyTab() {
       {data && data.floors.length === 0 ? (
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-10 text-center">
           <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--accent)]">
-            <Building2 className="h-6 w-6" />
+            <BedDouble className="h-6 w-6" />
           </div>
-          <h2 className="mt-3 text-base font-semibold">No floors configured yet</h2>
-          <p className="mt-1 text-sm text-[var(--fg-muted)]">
-            Add your first floor and rooms so tenants can pick a room when they
-            scan your QR code.
-          </p>
+          <h2 className="mt-3 text-base font-semibold">No floors yet</h2>
         </section>
       ) : (
         <div className="space-y-3">

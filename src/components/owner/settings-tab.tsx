@@ -220,10 +220,7 @@ export function SettingsTab({
       <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-sm font-semibold">Tenant Invite Link &amp; QR</h2>
-            <p className="text-xs text-[var(--fg-muted)]">
-              Permanent link shared via WhatsApp or printed QR.
-            </p>
+            <h2 className="text-sm font-semibold">Invite Link &amp; QR</h2>
           </div>
           <button
             type="button"
@@ -272,7 +269,7 @@ export function SettingsTab({
         <div>
           <h2 className="text-sm font-semibold">Appearance</h2>
           <p className="text-xs text-[var(--fg-muted)]">
-            Currently using {theme === "dark" ? "Dark" : "Light"} mode
+            {theme === "dark" ? "Dark" : "Light"}
           </p>
         </div>
         <button

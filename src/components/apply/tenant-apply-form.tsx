@@ -10,7 +10,6 @@ import {
   ChevronRight,
   Loader2,
   Pencil,
-  ShieldCheck,
   Snowflake,
   Upload,
   Wind,
@@ -406,12 +405,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
         {/* STEP 1: Personal Details & Preferred Room */}
         {step === 1 && (
           <div className="space-y-4">
-            <div className="space-y-0.5">
-              <h2 className="text-lg font-semibold tracking-tight">Personal Details</h2>
-              <p className="text-xs text-[var(--fg-muted)]">
-                All fields are mandatory. Please enter accurate details.
-              </p>
-            </div>
+            <h2 className="text-lg font-semibold tracking-tight">Personal Details</h2>
 
             <div className="space-y-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <FieldInput
@@ -501,12 +495,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
 
             {/* Preferred Room Picker */}
             <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div>
-                <h3 className="text-sm font-semibold">Select Floor &amp; Room</h3>
-                <p className="text-xs text-[var(--fg-muted)]">
-                  Rooms marked Full have no vacant beds right now.
-                </p>
-              </div>
+              <h3 className="text-sm font-semibold">Room</h3>
 
               {allRooms.length === 0 ? (
                 <p className="py-4 text-center text-xs text-[var(--fg-muted)]">
@@ -597,15 +586,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
         {/* STEP 2: Photos, ID Proof & Signature */}
         {step === 2 && (
           <div className="space-y-4">
-            <div className="space-y-0.5">
-              <h2 className="text-lg font-semibold tracking-tight">
-                Photo, ID Proof &amp; Signature
-              </h2>
-              <p className="inline-flex items-center gap-1.5 text-xs text-[var(--fg-muted)]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
-                Stored privately — visible only to the PG owner. High-res photos auto-compress.
-              </p>
-            </div>
+            <h2 className="text-lg font-semibold tracking-tight">Documents</h2>
 
             <UploadSlotCard
               title="Recent Photo (Selfie)"
@@ -762,12 +743,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
         {/* STEP 3: Terms & Conditions */}
         {step === 3 && (
           <div className="space-y-4">
-            <div className="space-y-0.5">
-              <h2 className="text-lg font-semibold tracking-tight">Terms &amp; Conditions</h2>
-              <p className="text-xs text-[var(--fg-muted)]">
-                Read the PG rules carefully before reviewing your application.
-              </p>
-            </div>
+            <h2 className="text-lg font-semibold tracking-tight">Terms &amp; Conditions</h2>
 
             <div className="max-h-72 overflow-y-auto rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm leading-relaxed whitespace-pre-line">
               {data.termsAndConditions || "No specific terms listed by the PG owner."}
@@ -810,12 +786,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
         {/* PREVIEW SCREEN */}
         {step === "preview" && (
           <div className="space-y-4">
-            <div className="space-y-0.5">
-              <h2 className="text-lg font-semibold tracking-tight">Review Your Application</h2>
-              <p className="text-xs text-[var(--fg-muted)]">
-                Verify all details carefully before confirming.
-              </p>
-            </div>
+            <h2 className="text-lg font-semibold tracking-tight">Preview</h2>
 
             <section className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-sm">
               <PreviewRow label="Full Name" value={fullName} />
