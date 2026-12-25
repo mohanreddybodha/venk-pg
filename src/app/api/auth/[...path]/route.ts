@@ -36,13 +36,14 @@ async function proxyAuth(req: NextRequest, ctx: { params: Promise<{ path: string
     if (val) resHeaders.set(name, val);
   }
 
-  // Forward all Set-Cookie headers intact
+  // Forward all Set-Cookie headers intact, stripping upstream Domain so cookies stay first-party
   const setCookies =
     typeof upstream.headers.getSetCookie === "function"
       ? upstream.headers.getSetCookie()
       : [];
   for (const cookie of setCookies) {
-    resHeaders.append("set-cookie", cookie);
+    const firstParty = cookie.replace(/;\s*domain=[^;]*/gi, "");
+    resHeaders.append("set-cookie", firstParty);
   }
 
   return new NextResponse(upstream.body, {

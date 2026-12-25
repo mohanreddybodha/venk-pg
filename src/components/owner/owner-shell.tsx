@@ -59,6 +59,24 @@ export function OwnerShell() {
   const loadBootstrap = useCallback(async () => {
     setLoading(true);
     try {
+      // Exchange Neon Auth's cross-origin redirect verifier for a first-party session cookie
+      if (typeof window !== "undefined") {
+        const url = new URL(window.location.href);
+        const verifier = url.searchParams.get("neon_auth_session_verifier");
+        if (verifier) {
+          await fetch(
+            `/api/auth/get-session?neon_auth_session_verifier=${encodeURIComponent(verifier)}`,
+            {
+              method: "GET",
+              credentials: "include",
+              cache: "no-store",
+            },
+          );
+          url.searchParams.delete("neon_auth_session_verifier");
+          window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+        }
+      }
+
       const data = await apiJson<OwnerBootstrap>("/api/owner/bootstrap");
       setBootstrap(data);
       setOnboardingName(data.settings.pgName);
