@@ -5,7 +5,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/toast-provider";
 
 export const metadata: Metadata = {
-  title: "Sri Venkateswara Men's PG",
+  title: "PG Manager",
   description: "Self-managed PG tenant onboarding, room occupancy, and rent tracking.",
   manifest: "/manifest.json",
   icons: {

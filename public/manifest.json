@@ -1,6 +1,6 @@
 {
-  "name": "Sri Venkateswara Men's PG",
-  "short_name": "SV PG",
+  "name": "PG Manager",
+  "short_name": "PG Manager",
   "description": "Self-managed PG tenant onboarding, room occupancy, and rent tracking app.",
   "start_url": "/",
   "display": "standalone",

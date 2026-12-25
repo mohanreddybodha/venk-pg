@@ -21,7 +21,7 @@ export async function ensureSettings(): Promise<PgSettingsRow> {
     .insert(pgSettings)
     .values({
       id: 1,
-      pgName: "Sri Venkateswara Men's PG",
+      pgName: "",
       isInitialized: false,
       inviteToken: generateInviteToken(),
       termsAndConditions: [

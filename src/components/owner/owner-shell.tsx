@@ -1,9 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
-  ArrowLeft,
   BedDouble,
   Home,
   Loader2,
@@ -52,7 +50,7 @@ export function OwnerShell() {
     "checking" | "signed_out" | "forbidden" | "ready"
   >("checking");
   const [bootstrap, setBootstrap] = useState<OwnerBootstrap | null>(null);
-  const [onboardingName, setOnboardingName] = useState("Sri Venkateswara Men's PG");
+  const [onboardingName, setOnboardingName] = useState("");
   const [onboardingSaving, setOnboardingSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<TabId>("tenants");
   const [qrOpen, setQrOpen] = useState(false);
@@ -163,15 +161,9 @@ export function OwnerShell() {
     return (
       <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-6 py-12">
         <div className="w-full space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-xs">
-          <div className="flex flex-col items-center space-y-3 text-center">
+          <div className="flex justify-center">
             <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)]">
               <Home className="h-6 w-6" aria-hidden="true" />
-            </div>
-            <div className="space-y-0.5">
-              <h1 className="text-lg font-semibold tracking-tight">
-                Sri Venkateswara Men&apos;s PG
-              </h1>
-              <p className="text-xs text-[var(--fg-muted)]">Owner Sign In</p>
             </div>
           </div>
 
@@ -193,13 +185,6 @@ export function OwnerShell() {
             Authorized owner email only
           </p>
         </div>
-        <Link
-          href="/"
-          className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--fg-muted)] transition hover:text-[var(--fg)]"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to home
-        </Link>
       </main>
     );
   }
@@ -244,6 +229,7 @@ export function OwnerShell() {
             onChange={(e) => setOnboardingName(e.target.value)}
             maxLength={80}
             required
+            placeholder="Enter your PG name"
             aria-label="PG Name"
             className="min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 text-sm outline-none focus-visible:border-[var(--accent)]"
           />
