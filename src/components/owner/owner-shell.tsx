@@ -85,6 +85,11 @@ export function OwnerShell() {
       if (err instanceof ClientApiError && err.status === 401) {
         setAuthState("signed_out");
       } else if (err instanceof ClientApiError && err.status === 403) {
+        // Security hardening: immediately revoke the unauthorized session cookie server-side
+        void fetch("/api/auth/sign-out", {
+          method: "POST",
+          credentials: "include",
+        }).catch(() => {});
         setAuthState("forbidden");
       } else {
         toast.error(err instanceof Error ? err.message : "Could not load dashboard.");
@@ -186,9 +191,34 @@ export function OwnerShell() {
 
   if (loading || authState === "checking") {
     return (
-      <main className="flex min-h-dvh items-center justify-center p-6">
-        <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
-      </main>
+      <div className="mx-auto flex min-h-dvh max-w-lg flex-col" aria-label="Loading">
+        <div className="flex items-center justify-between rounded-b-[28px] border-b border-[var(--border)] bg-[var(--surface)] px-5 py-3.5">
+          <div className="skeleton-shimmer h-5 w-44 rounded-md" />
+          <div className="skeleton-shimmer h-10 w-10 rounded-xl" />
+        </div>
+        <div className="flex-1 space-y-4 px-4 pt-5 pb-24">
+          <div className="grid grid-cols-3 gap-4 border-b border-[var(--border)] pb-3">
+            <div className="skeleton-shimmer mx-auto h-4 w-16 rounded-md" />
+            <div className="skeleton-shimmer mx-auto h-4 w-14 rounded-md" />
+            <div className="skeleton-shimmer mx-auto h-4 w-12 rounded-md" />
+          </div>
+          <div className="skeleton-shimmer h-12 w-full rounded-2xl" />
+          <div className="space-y-3">
+            {[1, 2, 3, 4, 5].map((i) => (
+              <div
+                key={i}
+                className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+              >
+                <div className="skeleton-shimmer h-11 w-11 shrink-0 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <div className="skeleton-shimmer h-3.5 w-2/5 rounded-md" />
+                  <div className="skeleton-shimmer h-3 w-3/4 rounded-md" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -283,8 +313,8 @@ export function OwnerShell() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-lg flex-col">
-      {/* Sticky Minimal Top Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/90 px-4 py-3 backdrop-blur-md">
+      {/* Curved Top Header (soft trapezium curve across width) */}
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 rounded-b-[28px] border-b border-[var(--border)] bg-[var(--surface)]/95 px-5 py-3.5 shadow-xs backdrop-blur-md">
         <h1 className="truncate text-base font-semibold tracking-tight">
           {bootstrap.settings.pgName}
         </h1>
@@ -292,7 +322,7 @@ export function OwnerShell() {
           type="button"
           onClick={() => setQrOpen(true)}
           aria-label="Share invite QR code"
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] transition hover:bg-[var(--surface-muted)] active:scale-95"
+          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--bg)] text-[var(--fg)] transition hover:bg-[var(--surface-muted)] active:scale-95"
         >
           <QrCode className="h-4 w-4" />
         </button>

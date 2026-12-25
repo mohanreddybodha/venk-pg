@@ -315,10 +315,15 @@ export function PropertyTab() {
 
   if (loading && !data) {
     return (
-      <div className="space-y-3 py-2">
-        <div className="h-20 animate-pulse rounded-2xl bg-[var(--surface)]" />
-        <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface)]" />
-        <div className="h-28 animate-pulse rounded-2xl bg-[var(--surface)]" />
+      <div className="space-y-3 py-2" aria-label="Loading property">
+        <div className="skeleton-shimmer h-20 rounded-2xl" />
+        <div className="flex justify-between gap-2">
+          <div className="skeleton-shimmer h-11 w-28 rounded-xl" />
+          <div className="skeleton-shimmer h-11 w-28 rounded-xl" />
+        </div>
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="skeleton-shimmer h-24 rounded-2xl" />
+        ))}
       </div>
     );
   }

@@ -127,13 +127,14 @@ export function TenantsTab({
   // Applied filters
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [roomTypeFilter, setRoomTypeFilter] = useState("ALL");
-  const [occupancyFilter, setOccupancyFilter] = useState("ALL");
+  const [floorFilter, setFloorFilter] = useState("ALL");
+  const [floorOptions, setFloorOptions] = useState<Array<{ id: string; label: string }>>([]);
 
   // Filter BottomSheet draft state
   const [filterOpen, setFilterOpen] = useState(false);
   const [draftPayment, setDraftPayment] = useState("ALL");
   const [draftRoomType, setDraftRoomType] = useState("ALL");
-  const [draftOccupancy, setDraftOccupancy] = useState("ALL");
+  const [draftFloor, setDraftFloor] = useState("ALL");
 
   const [tenants, setTenants] = useState<TenantListItem[]>([]);
   const [initialLoaded, setInitialLoaded] = useState(false);
@@ -167,7 +168,7 @@ export function TenantsTab({
   const hasActiveFilter =
     (status === "ACTIVE" && paymentFilter !== "ALL") ||
     roomTypeFilter !== "ALL" ||
-    occupancyFilter !== "ALL";
+    floorFilter !== "ALL";
 
   const loadTenants = useCallback(async () => {
     setLoading(true);
@@ -176,15 +177,17 @@ export function TenantsTab({
       if (search.trim()) qs.set("q", search.trim());
       if (status === "ACTIVE" && paymentFilter !== "ALL") qs.set("payment", paymentFilter);
       if (roomTypeFilter !== "ALL") qs.set("roomType", roomTypeFilter);
-      if (occupancyFilter !== "ALL") qs.set("occupancy", occupancyFilter);
+      if (floorFilter !== "ALL") qs.set("floorId", floorFilter);
 
       const res = await apiJson<{
         counts: { requested: number; active: number; checkedOut: number };
+        floors: Array<{ id: string; label: string }>;
         tenants: TenantListItem[];
       }>(`/api/owner/tenants?${qs.toString()}`);
 
       setTenants(res.tenants);
       setCounts(res.counts);
+      setFloorOptions(res.floors ?? []);
       setInitialLoaded(true);
       onCountsChangeRef.current(res.counts);
     } catch (err) {
@@ -192,7 +195,7 @@ export function TenantsTab({
     } finally {
       setLoading(false);
     }
-  }, [status, search, paymentFilter, roomTypeFilter, occupancyFilter]);
+  }, [status, search, paymentFilter, roomTypeFilter, floorFilter]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -204,24 +207,24 @@ export function TenantsTab({
   const openFilterSheet = () => {
     setDraftPayment(paymentFilter);
     setDraftRoomType(roomTypeFilter);
-    setDraftOccupancy(occupancyFilter);
+    setDraftFloor(floorFilter);
     setFilterOpen(true);
   };
 
   const applyFilters = () => {
     setPaymentFilter(draftPayment);
     setRoomTypeFilter(draftRoomType);
-    setOccupancyFilter(draftOccupancy);
+    setFloorFilter(draftFloor);
     setFilterOpen(false);
   };
 
   const clearFilters = () => {
     setDraftPayment("ALL");
     setDraftRoomType("ALL");
-    setDraftOccupancy("ALL");
+    setDraftFloor("ALL");
     setPaymentFilter("ALL");
     setRoomTypeFilter("ALL");
-    setOccupancyFilter("ALL");
+    setFloorFilter("ALL");
     setFilterOpen(false);
   };
 
@@ -410,17 +413,17 @@ export function TenantsTab({
 
   return (
     <div className="space-y-3.5 pb-6">
-      {/* Segmented Control */}
+      {/* Modern Underline Tab Bar (Material 3 / Apple style) */}
       <div
         role="tablist"
         aria-label="Tenant status"
-        className="grid grid-cols-3 rounded-xl bg-[var(--surface-muted)] p-1 text-xs font-semibold"
+        className="grid grid-cols-3 border-b border-[var(--border)]"
       >
         {(
           [
-            { id: "REQUESTED", label: `Requests (${counts.requested})` },
-            { id: "ACTIVE", label: `Active (${counts.active})` },
-            { id: "CHECKED_OUT", label: `Out (${counts.checkedOut})` },
+            { id: "REQUESTED", label: "Requests", count: counts.requested },
+            { id: "ACTIVE", label: "Active", count: counts.active },
+            { id: "CHECKED_OUT", label: "Out", count: counts.checkedOut },
           ] as const
         ).map((tab) => {
           const active = status === tab.id;
@@ -434,38 +437,46 @@ export function TenantsTab({
                 setStatus(tab.id);
                 setPaymentFilter("ALL");
               }}
-              className={`min-h-9 rounded-lg px-2 tabular-nums transition ${
-                active
-                  ? "bg-[var(--surface)] text-[var(--fg)] shadow-xs"
-                  : "text-[var(--fg-muted)]"
+              className={`relative flex min-h-11 items-center justify-center gap-1.5 text-sm transition ${
+                active ? "font-semibold text-[var(--fg)]" : "font-medium text-[var(--fg-muted)]"
               }`}
             >
-              {tab.label}
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
+                  active
+                    ? "bg-[var(--accent)]/15 text-[var(--accent)]"
+                    : "bg-[var(--surface-muted)] text-[var(--fg-muted)]"
+                }`}
+              >
+                {tab.count}
+              </span>
+              {active && (
+                <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[var(--accent)]" />
+              )}
             </button>
           );
         })}
       </div>
 
-      {/* Scoped Search + Filter Button (light green shade when filter applied) */}
-      <div className="flex items-center gap-2">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, room, or mobile..."
-            className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-sm outline-none focus-visible:border-[var(--accent)]"
-          />
-        </div>
+      {/* Full-width Search Bar with Filter Icon inside right edge */}
+      <div className="relative w-full">
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]" />
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name, room, or mobile..."
+          className="min-h-12 w-full rounded-2xl border border-[var(--border)] bg-[var(--surface)] pl-10 pr-12 text-sm outline-none focus-visible:border-[var(--accent)]"
+        />
         <button
           type="button"
           onClick={openFilterSheet}
           aria-label="Filter tenants"
-          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border transition active:scale-95 ${
+          className={`absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl transition active:scale-95 ${
             hasActiveFilter
-              ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-              : "border-[var(--border)] bg-[var(--surface)] text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
+              ? "bg-emerald-500/20 text-emerald-700 ring-1 ring-emerald-500/40 dark:text-emerald-300"
+              : "text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
           }`}
         >
           <SlidersHorizontal className="h-4 w-4" />
@@ -474,39 +485,52 @@ export function TenantsTab({
 
       {/* Tenant List */}
       {loading && !initialLoaded ? (
-        <div className="space-y-2.5">
-          <div className="h-20 animate-pulse rounded-2xl bg-[var(--surface)]" />
-          <div className="h-20 animate-pulse rounded-2xl bg-[var(--surface)]" />
+        <div className="space-y-3 pt-1" aria-label="Loading tenants">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div
+              key={i}
+              className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
+            >
+              <div className="skeleton-shimmer h-11 w-11 shrink-0 rounded-full" />
+              <div className="flex-1 space-y-2">
+                <div className="skeleton-shimmer h-3.5 w-2/5 rounded-md" />
+                <div className="skeleton-shimmer h-3 w-3/4 rounded-md" />
+              </div>
+              <div className="skeleton-shimmer h-6 w-14 shrink-0 rounded-full" />
+            </div>
+          ))}
         </div>
       ) : tenants.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-10 text-center">
-          <Users className="mx-auto h-8 w-8 text-[var(--fg-muted)]" />
-          <p className="mt-2 text-sm font-semibold">
-            {status === "REQUESTED"
-              ? "No pending requests"
-              : status === "ACTIVE"
-                ? "No active tenants found"
-                : "No checked-out tenants"}
-          </p>
-          <p className="mt-1 text-xs text-[var(--fg-muted)]">
-            {search || hasActiveFilter
-              ? "Try clearing your search or filters."
-              : status === "REQUESTED"
-                ? "Share your invite link or QR code to start receiving applications."
+        <div className="flex min-h-[52dvh] items-center justify-center px-4">
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 py-10 text-center">
+            <Users className="mx-auto h-9 w-9 text-[var(--fg-muted)]" />
+            <p className="mt-3 text-base font-semibold">
+              {status === "REQUESTED"
+                ? "No pending requests"
                 : status === "ACTIVE"
-                  ? "Approve a pending request to add an active tenant."
-                  : "Checked-out tenant records appear here for reference."}
-          </p>
-          {!search && !hasActiveFilter && status === "REQUESTED" && (
-            <button
-              type="button"
-              onClick={onOpenQr}
-              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
-            >
-              <QrCode className="h-4 w-4" />
-              Share Invite Link &amp; QR
-            </button>
-          )}
+                  ? "No active tenants found"
+                  : "No checked-out tenants"}
+            </p>
+            <p className="mt-1 text-xs text-[var(--fg-muted)]">
+              {search || hasActiveFilter
+                ? "Try clearing your search or filters."
+                : status === "REQUESTED"
+                  ? "Share your invite link or QR code to start receiving applications."
+                  : status === "ACTIVE"
+                    ? "Approve a pending request to add an active tenant."
+                    : "Checked-out tenant records appear here for reference."}
+            </p>
+            {!search && !hasActiveFilter && status === "REQUESTED" && (
+              <button
+                type="button"
+                onClick={onOpenQr}
+                className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
+              >
+                <QrCode className="h-4 w-4" />
+                Share Invite Link &amp; QR
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -650,14 +674,12 @@ export function TenantsTab({
             ]}
           />
           <ChipRow
-            label="Room Occupancy"
-            value={draftOccupancy}
-            onChange={setDraftOccupancy}
+            label="Floor"
+            value={draftFloor}
+            onChange={setDraftFloor}
             options={[
-              { id: "ALL", label: "All" },
-              { id: "VACANT", label: "Vacant" },
-              { id: "OCCUPIED", label: "Occupied" },
-              { id: "FULL", label: "Full" },
+              { id: "ALL", label: "All Floors" },
+              ...floorOptions.map((f) => ({ id: f.id, label: f.label })),
             ]}
           />
 

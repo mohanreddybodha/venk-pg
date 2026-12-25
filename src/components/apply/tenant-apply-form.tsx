@@ -395,11 +395,11 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg pb-10">
-      {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 py-3 backdrop-blur-md">
+      {/* Curved Top Header matching Owner Shell */}
+      <header className="sticky top-0 z-30 rounded-b-[28px] border-b border-[var(--border)] bg-[var(--surface)]/95 px-5 py-3.5 shadow-xs backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="truncate text-base font-bold tracking-tight">{data.pgName}</h1>
-          <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--fg-muted)]">
+          <h1 className="truncate text-base font-semibold tracking-tight">{data.pgName}</h1>
+          <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--fg-muted)]">
             {step === "preview" ? "Preview" : `Step ${progressIndex} of 3`}
           </span>
         </div>

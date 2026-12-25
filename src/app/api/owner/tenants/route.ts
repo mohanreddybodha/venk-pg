@@ -16,13 +16,13 @@ export async function GET(req: Request) {
     const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
     const paymentFilter = (url.searchParams.get("payment") ?? "ALL").toUpperCase();
     const roomTypeFilter = (url.searchParams.get("roomType") ?? "ALL").toUpperCase();
-    const occupancyFilter = (url.searchParams.get("occupancy") ?? "ALL").toUpperCase();
+    const floorFilter = url.searchParams.get("floorId") ?? "ALL";
 
     const settings = await ensureSettings();
     const db = getDb();
     const todayIST = getTodayIST();
 
-    const [stayRows, roomRows, floorRows, bedRows, activeOccupancyRows, countRows] =
+    const [stayRows, roomRows, floorRows, bedRows, countRows] =
       await Promise.all([
         db
           .select()
@@ -32,10 +32,6 @@ export async function GET(req: Request) {
         db.select().from(rooms),
         db.select().from(floors),
         db.select().from(beds).where(eq(beds.isActive, true)),
-        db
-          .select({ assignedBedId: tenantStays.assignedBedId })
-          .from(tenantStays)
-          .where(eq(tenantStays.status, "ACTIVE")),
         db
           .select({
             status: tenantStays.status,
@@ -73,19 +69,6 @@ export async function GET(req: Request) {
     const floorById = new Map(floorRows.map((f) => [f.id, f]));
     const roomById = new Map(roomRows.map((r) => [r.id, r]));
     const bedById = new Map(bedRows.map((b) => [b.id, b]));
-    const occupiedBedSet = new Set(
-      activeOccupancyRows
-        .map((r) => r.assignedBedId)
-        .filter((v): v is string => Boolean(v)),
-    );
-
-    const roomOccStats = new Map<string, { total: number; occupied: number }>();
-    for (const b of bedRows) {
-      const stat = roomOccStats.get(b.roomId) ?? { total: 0, occupied: 0 };
-      stat.total += 1;
-      if (occupiedBedSet.has(b.id)) stat.occupied += 1;
-      roomOccStats.set(b.roomId, stat);
-    }
 
     // Fetch avatar PHOTO keys in one query
     const stayIds = stayRows.map((s) => s.id);
@@ -125,13 +108,8 @@ export async function GET(req: Request) {
         return false;
       }
 
-      if (occupancyFilter !== "ALL" && room) {
-        const stat = roomOccStats.get(room.id) ?? { total: 0, occupied: 0 };
-        const isFull = stat.total > 0 && stat.occupied >= stat.total;
-        const isVacant = stat.occupied === 0;
-        if (occupancyFilter === "FULL" && !isFull) return false;
-        if (occupancyFilter === "VACANT" && !isVacant) return false;
-        if (occupancyFilter === "OCCUPIED" && (isVacant || isFull)) return false;
+      if (floorFilter !== "ALL" && room?.floorId !== floorFilter) {
+        return false;
       }
 
       return true;
@@ -177,7 +155,11 @@ export async function GET(req: Request) {
       if (c.status === "CHECKED_OUT") counts.checkedOut = c.count;
     }
 
-    return okJson({ counts, tenants: items });
+    const floorOptions = [...floorRows]
+      .sort((a, b) => a.floorNumber - b.floorNumber)
+      .map((f) => ({ id: f.id, label: f.label }));
+
+    return okJson({ counts, floors: floorOptions, tenants: items });
   } catch (err) {
     return handleApiError(err, { route: "GET /api/owner/tenants" });
   }

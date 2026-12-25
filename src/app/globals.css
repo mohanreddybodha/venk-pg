@@ -89,3 +89,34 @@ body {
 .animate-backdrop-in {
   animation: backdropFadeIn 0.2s ease-out forwards;
 }
+
+/* Visible skeleton shimmer across both Light and Dark modes */
+@keyframes skeletonShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #e2e8f0 25%,
+    #f1f5f9 50%,
+    #e2e8f0 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.dark .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #1c1c1f 25%,
+    #2e2e34 50%,
+    #1c1c1f 75%
+  );
+  background-size: 200% 100%;
+}
