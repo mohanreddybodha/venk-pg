@@ -215,15 +215,21 @@ export function PropertyTab() {
     setRoomSaving(true);
     try {
       if (editingRoom) {
+        if (!roomNumber.trim()) {
+          toast.error("Enter a room number or name.");
+          setRoomSaving(false);
+          return;
+        }
         await apiJson(`/api/owner/rooms/${editingRoom.id}`, {
           method: "PATCH",
           body: JSON.stringify({
+            roomNumber: roomNumber.trim(),
             roomType,
             bedCount,
             priceOverride: parsedOverride,
           }),
         });
-        toast.success(`Room ${editingRoom.roomNumber} updated.`);
+        toast.success(`Room ${roomNumber.trim()} updated.`);
       } else {
         if (!roomNumber.trim()) {
           toast.error("Enter a room number (e.g., 101).");
@@ -610,8 +616,8 @@ export function PropertyTab() {
         onClose={() => setRoomSheetOpen(false)}
       >
         <form onSubmit={handleSaveRoom} className="space-y-4">
-          {!editingRoom && (
-            <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3">
+            {!editingRoom && (
               <label className="block space-y-1">
                 <span className="text-xs font-medium text-[var(--fg-muted)]">Floor</span>
                 <select
@@ -626,27 +632,27 @@ export function PropertyTab() {
                   ))}
                 </select>
               </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-[var(--fg-muted)]">
-                  Room Number
-                </span>
-                <input
-                  type="text"
-                  value={roomNumber}
-                  onChange={(e) => setRoomNumber(e.target.value)}
-                  maxLength={20}
-                  placeholder="101"
-                  className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
-                  required
-                />
-              </label>
-            </div>
-          )}
+            )}
+            <label className={`block space-y-1 ${editingRoom ? "col-span-2" : ""}`}>
+              <span className="text-xs font-medium text-[var(--fg-muted)]">
+                Room Number / Name
+              </span>
+              <input
+                type="text"
+                value={roomNumber}
+                onChange={(e) => setRoomNumber(e.target.value)}
+                maxLength={20}
+                placeholder="101"
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+                required
+              />
+            </label>
+          </div>
 
-          {/* Segmented AC / Non-AC Control */}
+          {/* Capsule-inside-capsule AC / Non-AC Control (Google / Gemini style) */}
           <div className="space-y-1">
             <span className="text-xs font-medium text-[var(--fg-muted)]">Room Type</span>
-            <div className="grid grid-cols-2 rounded-xl bg-[var(--surface-muted)] p-1">
+            <div className="grid grid-cols-2 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1">
               {(["AC", "NON_AC"] as const).map((t) => {
                 const active = roomType === t;
                 return (
@@ -655,10 +661,10 @@ export function PropertyTab() {
                     type="button"
                     onClick={() => setRoomType(t)}
                     aria-pressed={active}
-                    className={`min-h-10 rounded-lg text-sm font-semibold transition ${
+                    className={`min-h-10 rounded-full text-sm font-semibold transition active:scale-[0.98] ${
                       active
-                        ? "bg-[var(--surface)] text-[var(--fg)] shadow-xs"
-                        : "text-[var(--fg-muted)]"
+                        ? "bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm"
+                        : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                     }`}
                   >
                     {t === "AC" ? "AC" : "Non-AC"}

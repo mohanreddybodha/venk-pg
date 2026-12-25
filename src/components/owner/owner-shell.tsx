@@ -328,18 +328,20 @@ export function OwnerShell() {
         </button>
       </header>
 
-      {/* Main Content */}
+      {/* Main Content — keep tabs mounted in memory for instant 0ms switching (no skeleton flash) */}
       <main className="flex-1 px-4 pt-4 pb-24">
-        {activeTab === "tenants" && (
+        <div className={activeTab === "tenants" ? "block" : "hidden"}>
           <TenantsTab
             onCountsChange={handleCountsChange}
             onOpenQr={() => setQrOpen(true)}
           />
-        )}
+        </div>
 
-        {activeTab === "property" && <PropertyTab />}
+        <div className={activeTab === "property" ? "block" : "hidden"}>
+          <PropertyTab />
+        </div>
 
-        {activeTab === "settings" && (
+        <div className={activeTab === "settings" ? "block" : "hidden"}>
           <SettingsTab
             ownerEmail={bootstrap.owner.email}
             settings={bootstrap.settings}
@@ -350,7 +352,7 @@ export function OwnerShell() {
             onOpenQr={() => setQrOpen(true)}
             onSignOut={handleSignOut}
           />
-        )}
+        </div>
       </main>
 
       {/* Crisp Bottom Navigation (Apple HIG / Material 3 proportions) */}

@@ -142,10 +142,39 @@ export const createRoomSchema = z.object({
 });
 
 export const updateRoomSchema = z.object({
+  roomNumber: z.string().trim().min(1, "Room number is required.").max(20).optional(),
   roomType: roomTypeSchema.optional(),
   bedCount: z.number().int().min(1).max(12).optional(),
   priceOverride: z.number().int().min(0).max(200000).nullable().optional(),
 });
+
+export const updateActiveTenantSchema = z
+  .object({
+    fullName: nameSchema.optional(),
+    fatherName: nameSchema.optional(),
+    mobileNumber: indianMobileSchema.optional(),
+    email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(120).optional(),
+    emergencyContact: indianMobileSchema.optional(),
+    joiningDate: isoDateSchema.optional(),
+    dob: isoDateSchema
+      .refine((d) => d <= getTodayIST(), "Date of birth cannot be in the future.")
+      .optional(),
+    workingLocation: z.string().trim().min(2).max(200).optional(),
+    homeAddress: z.string().trim().min(5).max(500).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.mobileNumber &&
+      data.emergencyContact &&
+      data.mobileNumber === data.emergencyContact
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["emergencyContact"],
+        message: "Emergency contact must be different from mobile number.",
+      });
+    }
+  });
 
 export const presignUploadSchema = z.object({
   inviteToken: z.string().trim().min(10).max(120),

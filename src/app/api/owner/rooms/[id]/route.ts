@@ -31,12 +31,14 @@ export async function PATCH(
       }
 
       if (
+        parsed.roomNumber !== undefined ||
         parsed.roomType !== undefined ||
         parsed.priceOverride !== undefined
       ) {
         await tx
           .update(rooms)
           .set({
+            ...(parsed.roomNumber !== undefined ? { roomNumber: parsed.roomNumber } : {}),
             ...(parsed.roomType !== undefined ? { roomType: parsed.roomType } : {}),
             ...(parsed.priceOverride !== undefined
               ? { priceOverride: parsed.priceOverride }

@@ -5,8 +5,10 @@ import {
   Check,
   Loader2,
   Mail,
+  Pencil,
   Phone,
   QrCode,
+  Save,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -16,6 +18,7 @@ import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { BottomSheet } from "@/components/bottom-sheet";
+import { ThemedSelect } from "@/components/themed-select";
 
 type StayStatus = "REQUESTED" | "ACTIVE" | "CHECKED_OUT";
 type PaymentStatus = "PAID" | "PENDING" | "OVERDUE" | "PARTIAL";
@@ -164,6 +167,82 @@ export function TenantsTab({
     bedLabel: string | null;
   } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+
+  // Edit Active Tenant sheet
+  const [editSheetOpen, setEditSheetOpen] = useState(false);
+  const [editSaving, setEditSaving] = useState(false);
+  const [editForm, setEditForm] = useState({
+    fullName: "",
+    fatherName: "",
+    mobileNumber: "",
+    emergencyContact: "",
+    email: "",
+    dob: "",
+    joiningDate: "",
+    workingLocation: "",
+    homeAddress: "",
+  });
+
+  const openEditTenant = (t: TenantDetail) => {
+    setEditForm({
+      fullName: t.fullName,
+      fatherName: t.fatherName,
+      mobileNumber: t.mobileNumber,
+      emergencyContact: t.emergencyContact,
+      email: t.email,
+      dob: t.dob,
+      joiningDate: t.joiningDate,
+      workingLocation: t.workingLocation,
+      homeAddress: t.homeAddress,
+    });
+    setEditSheetOpen(true);
+  };
+
+  const handleSaveEditTenant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedProfile) return;
+    if (editForm.mobileNumber.trim() === editForm.emergencyContact.trim()) {
+      toast.error("Emergency contact must be different from mobile number.");
+      return;
+    }
+    setEditSaving(true);
+    try {
+      await apiJson(`/api/owner/tenants/${selectedProfile.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          fullName: editForm.fullName.trim(),
+          fatherName: editForm.fatherName.trim(),
+          mobileNumber: editForm.mobileNumber.trim(),
+          emergencyContact: editForm.emergencyContact.trim(),
+          email: editForm.email.trim().toLowerCase(),
+          dob: editForm.dob,
+          joiningDate: editForm.joiningDate,
+          workingLocation: editForm.workingLocation.trim(),
+          homeAddress: editForm.homeAddress.trim(),
+        }),
+      });
+      // Update profile & list immediately
+      setSelectedProfile((prev) => (prev ? { ...prev, ...editForm } : prev));
+      setTenants((prev) =>
+        prev.map((item) =>
+          item.id === selectedProfile.id
+            ? {
+                ...item,
+                fullName: editForm.fullName.trim(),
+                mobileNumber: editForm.mobileNumber.trim(),
+                joiningDate: editForm.joiningDate,
+              }
+            : item,
+        ),
+      );
+      setEditSheetOpen(false);
+      toast.success("Tenant details updated.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update tenant details.");
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   const hasActiveFilter =
     (status === "ACTIVE" && paymentFilter !== "ALL") ||
@@ -413,11 +492,11 @@ export function TenantsTab({
 
   return (
     <div className="space-y-3.5 pb-6">
-      {/* Modern Underline Tab Bar (Material 3 / Apple style) */}
+      {/* Capsule-inside-capsule Tab Bar (Google / Gemini style) */}
       <div
         role="tablist"
         aria-label="Tenant status"
-        className="grid grid-cols-3 border-b border-[var(--border)]"
+        className="grid grid-cols-3 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1"
       >
         {(
           [
@@ -437,23 +516,22 @@ export function TenantsTab({
                 setStatus(tab.id);
                 setPaymentFilter("ALL");
               }}
-              className={`relative flex min-h-11 items-center justify-center gap-1.5 text-sm transition ${
-                active ? "font-semibold text-[var(--fg)]" : "font-medium text-[var(--fg-muted)]"
+              className={`flex min-h-10 items-center justify-center gap-1.5 rounded-full px-2 text-xs transition active:scale-[0.98] ${
+                active
+                  ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)] shadow-sm"
+                  : "font-medium text-[var(--fg-muted)] hover:text-[var(--fg)]"
               }`}
             >
               <span>{tab.label}</span>
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
                   active
-                    ? "bg-[var(--accent)]/15 text-[var(--accent)]"
-                    : "bg-[var(--surface-muted)] text-[var(--fg-muted)]"
+                    ? "bg-black/15 text-[var(--accent-fg)]"
+                    : "bg-[var(--surface)] text-[var(--fg-muted)]"
                 }`}
               >
                 {tab.count}
               </span>
-              {active && (
-                <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[var(--accent)]" />
-              )}
             </button>
           );
         })}
@@ -578,20 +656,21 @@ export function TenantsTab({
               </button>
 
               {t.status === "ACTIVE" && (
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
-                  <select
-                    aria-label={`Payment status for ${t.fullName}`}
-                    value={t.paymentStatus}
-                    onChange={(e) =>
-                      void handleUpdatePayment(t.id, e.target.value as PaymentStatus)
-                    }
-                    className="min-h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs font-medium outline-none focus-visible:border-[var(--accent)]"
-                  >
-                    <option value="PAID">Paid</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="OVERDUE">Overdue</option>
-                    <option value="PARTIAL">Partial</option>
-                  </select>
+                <div className="mt-3 flex items-end justify-between gap-2 border-t border-[var(--border)] pt-2.5">
+                  <div className="w-40">
+                    <ThemedSelect
+                      label="Payment Status"
+                      sheetTitle={`Payment — ${t.fullName}`}
+                      value={t.paymentStatus}
+                      options={[
+                        { value: "PAID", label: "Paid", badge: "Paid", badgeTone: "success" },
+                        { value: "PENDING", label: "Pending", badge: "Pending", badgeTone: "neutral" },
+                        { value: "OVERDUE", label: "Overdue", badge: "Overdue", badgeTone: "danger" },
+                        { value: "PARTIAL", label: "Partial", badge: "Partial", badgeTone: "neutral" },
+                      ]}
+                      onChange={(next) => void handleUpdatePayment(t.id, next as PaymentStatus)}
+                    />
+                  </div>
 
                   <button
                     type="button"
@@ -603,7 +682,7 @@ export function TenantsTab({
                         bedLabel: t.bedLabel,
                       })
                     }
-                    className="min-h-9 rounded-lg bg-red-500/10 px-3 text-xs font-semibold text-red-600 dark:text-red-400"
+                    className="min-h-10 rounded-full bg-red-500/15 px-4 text-xs font-semibold text-red-600 transition active:scale-95 dark:text-red-400"
                   >
                     Check Out
                   </button>
@@ -615,7 +694,7 @@ export function TenantsTab({
                   <button
                     type="button"
                     onClick={() => setRejectTarget({ id: t.id, fullName: t.fullName })}
-                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-[var(--border)] px-3 text-xs font-medium text-[var(--fg-muted)] hover:text-red-500"
+                    className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-[var(--border)] px-4 text-xs font-medium text-[var(--fg-muted)] hover:text-red-500"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Reject
@@ -629,7 +708,7 @@ export function TenantsTab({
                         requestedRoomId: t.roomId,
                       })
                     }
-                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-fg)]"
+                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
                   >
                     <Check className="h-3.5 w-3.5" />
                     Accept &amp; Assign Bed
@@ -844,22 +923,32 @@ export function TenantsTab({
                 </div>
               )}
 
-              {selectedProfile.status === "ACTIVE" && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCheckoutTarget({
-                      id: selectedProfile.id,
-                      fullName: selectedProfile.fullName,
-                      roomNumber: selectedProfile.roomNumber,
-                      bedLabel: selectedProfile.bedLabel,
-                    })
-                  }
-                  className="min-h-11 w-full rounded-xl bg-red-600 text-sm font-semibold text-white"
-                >
-                  Check Out Tenant
-                </button>
-              )}
+                  {selectedProfile.status === "ACTIVE" && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditTenant(selectedProfile)}
+                        className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg)] text-sm font-semibold transition hover:bg-[var(--surface-muted)]"
+                      >
+                        <Pencil className="h-4 w-4" />
+                        Edit Details
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCheckoutTarget({
+                            id: selectedProfile.id,
+                            fullName: selectedProfile.fullName,
+                            roomNumber: selectedProfile.roomNumber,
+                            bedLabel: selectedProfile.bedLabel,
+                          })
+                        }
+                        className="min-h-11 flex-1 rounded-full bg-red-600 text-sm font-semibold text-white"
+                      >
+                        Check Out
+                      </button>
+                    </div>
+                  )}
             </div>
           )
         )}
@@ -936,6 +1025,133 @@ export function TenantsTab({
         </div>
       </BottomSheet>
 
+      {/* Edit Active Tenant Bottom Sheet */}
+      <BottomSheet
+        open={editSheetOpen}
+        title="Edit Tenant Details"
+        description="Update contact, address, or stay information for this active tenant."
+        onClose={() => setEditSheetOpen(false)}
+      >
+        <form onSubmit={handleSaveEditTenant} className="space-y-3">
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Full Name</span>
+            <input
+              type="text"
+              required
+              value={editForm.fullName}
+              onChange={(e) => setEditForm((f) => ({ ...f, fullName: e.target.value }))}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Father&apos;s Name</span>
+            <input
+              type="text"
+              required
+              value={editForm.fatherName}
+              onChange={(e) => setEditForm((f) => ({ ...f, fatherName: e.target.value }))}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Mobile</span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                required
+                value={editForm.mobileNumber}
+                onChange={(e) =>
+                  setEditForm((f) => ({
+                    ...f,
+                    mobileNumber: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  }))
+                }
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Emergency</span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                required
+                value={editForm.emergencyContact}
+                onChange={(e) =>
+                  setEditForm((f) => ({
+                    ...f,
+                    emergencyContact: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  }))
+                }
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Email</span>
+            <input
+              type="email"
+              required
+              value={editForm.email}
+              onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Joining Date</span>
+              <input
+                type="date"
+                required
+                value={editForm.joiningDate}
+                onChange={(e) => setEditForm((f) => ({ ...f, joiningDate: e.target.value }))}
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Date of Birth</span>
+              <input
+                type="date"
+                required
+                value={editForm.dob}
+                onChange={(e) => setEditForm((f) => ({ ...f, dob: e.target.value }))}
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Working Location</span>
+            <input
+              type="text"
+              required
+              value={editForm.workingLocation}
+              onChange={(e) => setEditForm((f) => ({ ...f, workingLocation: e.target.value }))}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Home Address</span>
+            <textarea
+              rows={3}
+              required
+              value={editForm.homeAddress}
+              onChange={(e) => setEditForm((f) => ({ ...f, homeAddress: e.target.value }))}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={editSaving}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+          >
+            {editSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save Changes
+          </button>
+        </form>
+      </BottomSheet>
+
       <ConfirmModal
         open={Boolean(rejectTarget)}
         title={`Reject ${rejectTarget?.fullName}'s request?`}
@@ -946,6 +1162,133 @@ export function TenantsTab({
         onConfirm={handleConfirmReject}
         onClose={() => setRejectTarget(null)}
       />
+
+      {/* Edit Active Tenant Bottom Sheet */}
+      <BottomSheet
+        open={editSheetOpen}
+        title="Edit Tenant Details"
+        description="Update contact, address, or stay information for this active tenant."
+        onClose={() => setEditSheetOpen(false)}
+      >
+        <form onSubmit={handleSaveEditTenant} className="space-y-3">
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Full Name</span>
+            <input
+              type="text"
+              required
+              value={editForm.fullName}
+              onChange={(e) => setEditForm((f) => ({ ...f, fullName: e.target.value }))}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Father&apos;s Name</span>
+            <input
+              type="text"
+              required
+              value={editForm.fatherName}
+              onChange={(e) => setEditForm((f) => ({ ...f, fatherName: e.target.value }))}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Mobile</span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                required
+                value={editForm.mobileNumber}
+                onChange={(e) =>
+                  setEditForm((f) => ({
+                    ...f,
+                    mobileNumber: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  }))
+                }
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Emergency</span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                required
+                value={editForm.emergencyContact}
+                onChange={(e) =>
+                  setEditForm((f) => ({
+                    ...f,
+                    emergencyContact: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  }))
+                }
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Email</span>
+            <input
+              type="email"
+              required
+              value={editForm.email}
+              onChange={(e) => setEditForm((f) => ({ ...f, email: e.target.value }))}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Joining Date</span>
+              <input
+                type="date"
+                required
+                value={editForm.joiningDate}
+                onChange={(e) => setEditForm((f) => ({ ...f, joiningDate: e.target.value }))}
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Date of Birth</span>
+              <input
+                type="date"
+                required
+                value={editForm.dob}
+                onChange={(e) => setEditForm((f) => ({ ...f, dob: e.target.value }))}
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+              />
+            </label>
+          </div>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Working Location</span>
+            <input
+              type="text"
+              required
+              value={editForm.workingLocation}
+              onChange={(e) => setEditForm((f) => ({ ...f, workingLocation: e.target.value }))}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Home Address</span>
+            <textarea
+              rows={3}
+              required
+              value={editForm.homeAddress}
+              onChange={(e) => setEditForm((f) => ({ ...f, homeAddress: e.target.value }))}
+              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={editSaving}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+          >
+            {editSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save Changes
+          </button>
+        </form>
+      </BottomSheet>
 
       <ConfirmModal
         open={Boolean(checkoutTarget)}

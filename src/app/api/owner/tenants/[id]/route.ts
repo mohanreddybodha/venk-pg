@@ -4,6 +4,7 @@ import { requireOwner } from "@/lib/auth";
 import { AppError, handleApiError } from "@/lib/errors";
 import { okJson } from "@/lib/settings";
 import { createPresignedGetUrl, deleteStorageObject } from "@/lib/storage";
+import { updateActiveTenantSchema } from "@/lib/validation/schemas";
 import { getDb } from "@/db";
 import { beds, floors, rooms, tenantDocuments, tenantStays } from "@/db/schema";
 
@@ -90,6 +91,76 @@ export async function GET(
     });
   } catch (err) {
     return handleApiError(err, { route: "GET /api/owner/tenants/[id]" });
+  }
+}
+
+export async function PATCH(
+  req: Request,
+  ctx: { params: Promise<{ id: string }> },
+) {
+  try {
+    await requireOwner(req);
+    const { id } = await ctx.params;
+    const stayId = uuidSchema.parse(id);
+    const parsed = updateActiveTenantSchema.parse(await req.json());
+
+    const db = getDb();
+    const [existing] = await db
+      .select({
+        id: tenantStays.id,
+        status: tenantStays.status,
+        mobileNumber: tenantStays.mobileNumber,
+        emergencyContact: tenantStays.emergencyContact,
+      })
+      .from(tenantStays)
+      .where(eq(tenantStays.id, stayId))
+      .limit(1);
+
+    if (!existing) {
+      throw new AppError("NOT_FOUND", "Tenant record not found.", 404);
+    }
+    if (existing.status !== "ACTIVE") {
+      throw new AppError(
+        "INVALID_STATE_TRANSITION",
+        "Only active tenant details can be edited.",
+        409,
+      );
+    }
+
+    const nextMobile = parsed.mobileNumber ?? existing.mobileNumber;
+    const nextEmergency = parsed.emergencyContact ?? existing.emergencyContact;
+    if (nextMobile === nextEmergency) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "Emergency contact must be different from mobile number.",
+        400,
+      );
+    }
+
+    const [updated] = await db
+      .update(tenantStays)
+      .set({
+        ...(parsed.fullName !== undefined ? { fullName: parsed.fullName } : {}),
+        ...(parsed.fatherName !== undefined ? { fatherName: parsed.fatherName } : {}),
+        ...(parsed.mobileNumber !== undefined ? { mobileNumber: parsed.mobileNumber } : {}),
+        ...(parsed.email !== undefined ? { email: parsed.email } : {}),
+        ...(parsed.emergencyContact !== undefined
+          ? { emergencyContact: parsed.emergencyContact }
+          : {}),
+        ...(parsed.joiningDate !== undefined ? { joiningDate: parsed.joiningDate } : {}),
+        ...(parsed.dob !== undefined ? { dob: parsed.dob } : {}),
+        ...(parsed.workingLocation !== undefined
+          ? { workingLocation: parsed.workingLocation }
+          : {}),
+        ...(parsed.homeAddress !== undefined ? { homeAddress: parsed.homeAddress } : {}),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(tenantStays.id, stayId), eq(tenantStays.status, "ACTIVE")))
+      .returning();
+
+    return okJson({ tenant: updated });
+  } catch (err) {
+    return handleApiError(err, { route: "PATCH /api/owner/tenants/[id]" });
   }
 }
 

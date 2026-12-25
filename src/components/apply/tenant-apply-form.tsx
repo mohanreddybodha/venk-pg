@@ -609,7 +609,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                   Aadhaar needs front &amp; back. PAN / Driving License needs 1 image.
                 </p>
               </div>
-              <div className="grid grid-cols-3 rounded-xl bg-[var(--surface-muted)] p-1 text-xs font-semibold">
+              <div className="grid grid-cols-3 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1 text-xs font-semibold">
                 {(
                   [
                     { id: "AADHAAR", label: "Aadhaar" },
@@ -630,10 +630,10 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                         });
                       }
                     }}
-                    className={`min-h-9 rounded-lg transition ${
+                    className={`min-h-9 rounded-full transition active:scale-[0.98] ${
                       idProofType === item.id
-                        ? "bg-[var(--surface)] text-[var(--fg)] shadow-xs"
-                        : "text-[var(--fg-muted)]"
+                        ? "bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm"
+                        : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
                     }`}
                   >
                     {item.label}
@@ -666,13 +666,13 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
             <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">Signature</h3>
-                <div className="inline-flex rounded-lg bg-[var(--surface-muted)] p-0.5 text-xs font-medium">
+                <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-xs font-medium">
                   <button
                     type="button"
                     onClick={() => setSigMode("draw")}
-                    className={`rounded-md px-2.5 py-1 ${
+                    className={`rounded-full px-3 py-1 transition ${
                       sigMode === "draw"
-                        ? "bg-[var(--surface)] font-semibold text-[var(--fg)] shadow-xs"
+                        ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)] shadow-xs"
                         : "text-[var(--fg-muted)]"
                     }`}
                   >
@@ -681,9 +681,9 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                   <button
                     type="button"
                     onClick={() => setSigMode("upload")}
-                    className={`rounded-md px-2.5 py-1 ${
+                    className={`rounded-full px-3 py-1 transition ${
                       sigMode === "upload"
-                        ? "bg-[var(--surface)] font-semibold text-[var(--fg)] shadow-xs"
+                        ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)] shadow-xs"
                         : "text-[var(--fg-muted)]"
                     }`}
                   >
