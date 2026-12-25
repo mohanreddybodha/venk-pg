@@ -1,0 +1,902 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  Check,
+  Loader2,
+  Mail,
+  Phone,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
+import { toast } from "sonner";
+import { apiJson } from "@/lib/api-client";
+import { ConfirmModal } from "@/components/confirm-modal";
+
+type StayStatus = "REQUESTED" | "ACTIVE" | "CHECKED_OUT";
+type PaymentStatus = "PAID" | "PENDING" | "OVERDUE" | "PARTIAL";
+
+interface TenantListItem {
+  id: string;
+  status: StayStatus;
+  fullName: string;
+  mobileNumber: string;
+  joiningDate: string;
+  paymentStatus: PaymentStatus;
+  monthlyRentSnapshot: number | null;
+  roomId: string;
+  roomNumber: string;
+  roomType: "AC" | "NON_AC";
+  floorLabel: string;
+  bedLabel: string | null;
+  avatarUrl: string | null;
+  checkedOutAt: string | null;
+  createdAt: string;
+}
+
+interface TenantDetail {
+  id: string;
+  status: StayStatus;
+  fullName: string;
+  fatherName: string;
+  mobileNumber: string;
+  email: string;
+  emergencyContact: string;
+  joiningDate: string;
+  dob: string;
+  workingLocation: string;
+  homeAddress: string;
+  idProofType: "AADHAAR" | "PAN" | "DRIVING_LICENSE";
+  requestedRoomId: string;
+  assignedBedId: string | null;
+  bedLabel: string | null;
+  roomNumber: string;
+  roomType: "AC" | "NON_AC";
+  floorLabel: string;
+  monthlyRentSnapshot: number | null;
+  paymentStatus: PaymentStatus;
+  currentCycleStart: string | null;
+  termsAcceptedAt: string;
+  termsVersion: number;
+  acceptedAt: string | null;
+  checkedOutAt: string | null;
+  documents: Array<{
+    docKind: "PHOTO" | "ID_FRONT" | "ID_BACK" | "SIGNATURE";
+    mimeType: string;
+    sizeBytes: number;
+    url: string | null;
+  }>;
+}
+
+interface PropertyBedOption {
+  floorLabel: string;
+  roomId: string;
+  roomNumber: string;
+  roomType: "AC" | "NON_AC";
+  effectivePrice: number;
+  bedId: string;
+  bedLabel: string;
+}
+
+const PAYMENT_STYLES: Record<PaymentStatus, string> = {
+  PAID: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  PENDING: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  OVERDUE: "bg-red-500/15 text-red-600 dark:text-red-400",
+  PARTIAL: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+};
+
+const PAYMENT_LABELS: Record<PaymentStatus, string> = {
+  PAID: "Paid",
+  PENDING: "Pending",
+  OVERDUE: "Overdue",
+  PARTIAL: "Partial",
+};
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function formatInr(amount: number): string {
+  return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+export function TenantsTab({
+  onCountsChange,
+}: {
+  onCountsChange: (counts: { requested: number; active: number; checkedOut: number }) => void;
+}) {
+  const [status, setStatus] = useState<StayStatus>("REQUESTED");
+  const [counts, setCounts] = useState({ requested: 0, active: 0, checkedOut: 0 });
+  const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
+  const [paymentFilter, setPaymentFilter] = useState("ALL");
+  const [roomTypeFilter, setRoomTypeFilter] = useState("ALL");
+  const [occupancyFilter, setOccupancyFilter] = useState("ALL");
+
+  const [tenants, setTenants] = useState<TenantListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Profile drawer state
+  const [selectedProfile, setSelectedProfile] = useState<TenantDetail | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+
+  // Accept & Assign Bed modal
+  const [acceptTarget, setAcceptTarget] = useState<{
+    id: string;
+    fullName: string;
+    requestedRoomId: string;
+  } | null>(null);
+  const [vacantBeds, setVacantBeds] = useState<PropertyBedOption[]>([]);
+  const [chosenBedId, setChosenBedId] = useState("");
+  const [acceptLoading, setAcceptLoading] = useState(false);
+
+  // Confirm Reject / Checkout
+  const [rejectTarget, setRejectTarget] = useState<{ id: string; fullName: string } | null>(null);
+  const [checkoutTarget, setCheckoutTarget] = useState<{
+    id: string;
+    fullName: string;
+    roomNumber: string;
+    bedLabel: string | null;
+  } | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+
+  const loadTenants = useCallback(async () => {
+    setLoading(true);
+    try {
+      const qs = new URLSearchParams({ status });
+      if (search.trim()) qs.set("q", search.trim());
+      if (status === "ACTIVE" && paymentFilter !== "ALL") qs.set("payment", paymentFilter);
+      if (roomTypeFilter !== "ALL") qs.set("roomType", roomTypeFilter);
+      if (occupancyFilter !== "ALL") qs.set("occupancy", occupancyFilter);
+
+      const res = await apiJson<{
+        counts: { requested: number; active: number; checkedOut: number };
+        tenants: TenantListItem[];
+      }>(`/api/owner/tenants?${qs.toString()}`);
+
+      setTenants(res.tenants);
+      setCounts(res.counts);
+      onCountsChange(res.counts);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load tenants.");
+    } finally {
+      setLoading(false);
+    }
+  }, [status, search, paymentFilter, roomTypeFilter, occupancyFilter, onCountsChange]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadTenants();
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [loadTenants]);
+
+  const openProfile = async (stayId: string) => {
+    setProfileLoading(true);
+    try {
+      const res = await apiJson<{ tenant: TenantDetail }>(`/api/owner/tenants/${stayId}`);
+      setSelectedProfile(res.tenant);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not load tenant profile.");
+    } finally {
+      setProfileLoading(false);
+    }
+  };
+
+  const openAcceptModal = async (target: {
+    id: string;
+    fullName: string;
+    requestedRoomId: string;
+  }) => {
+    setAcceptTarget(target);
+    setChosenBedId("");
+    try {
+      const prop = await apiJson<{
+        floors: Array<{
+          label: string;
+          rooms: Array<{
+            id: string;
+            roomNumber: string;
+            roomType: "AC" | "NON_AC";
+            effectivePrice: number;
+            beds: Array<{ id: string; bedLabel: string; isOccupied: boolean }>;
+          }>;
+        }>;
+      }>("/api/owner/property");
+
+      const options: PropertyBedOption[] = [];
+      for (const f of prop.floors) {
+        for (const r of f.rooms) {
+          for (const b of r.beds) {
+            if (!b.isOccupied) {
+              options.push({
+                floorLabel: f.label,
+                roomId: r.id,
+                roomNumber: r.roomNumber,
+                roomType: r.roomType,
+                effectivePrice: r.effectivePrice,
+                bedId: b.id,
+                bedLabel: b.bedLabel,
+              });
+            }
+          }
+        }
+      }
+      setVacantBeds(options);
+      const preferred = options.find((o) => o.roomId === target.requestedRoomId);
+      setChosenBedId(preferred?.bedId ?? options[0]?.bedId ?? "");
+    } catch {
+      toast.error("Could not load vacant beds.");
+      setAcceptTarget(null);
+    }
+  };
+
+  const handleConfirmAccept = async () => {
+    if (!acceptTarget || !chosenBedId) {
+      toast.error("Please choose a vacant bed.");
+      return;
+    }
+    setAcceptLoading(true);
+    try {
+      await apiJson(`/api/owner/tenants/${acceptTarget.id}/accept`, {
+        method: "POST",
+        body: JSON.stringify({ bedId: chosenBedId }),
+      });
+      toast.success(`${acceptTarget.fullName} is now Active.`);
+      setAcceptTarget(null);
+      setSelectedProfile(null);
+      await loadTenants();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not accept tenant.");
+    } finally {
+      setAcceptLoading(false);
+    }
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectTarget) return;
+    setActionBusy(true);
+    try {
+      await apiJson(`/api/owner/tenants/${rejectTarget.id}`, { method: "DELETE" });
+      toast.success(`Removed request for ${rejectTarget.fullName}.`);
+      setRejectTarget(null);
+      setSelectedProfile(null);
+      await loadTenants();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not reject request.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleUpdatePayment = async (stayId: string, nextStatus: PaymentStatus) => {
+    try {
+      await apiJson(`/api/owner/tenants/${stayId}/payment`, {
+        method: "PATCH",
+        body: JSON.stringify({ paymentStatus: nextStatus }),
+      });
+      toast.success(`Payment status set to ${PAYMENT_LABELS[nextStatus]}.`);
+      setTenants((prev) =>
+        prev.map((t) => (t.id === stayId ? { ...t, paymentStatus: nextStatus } : t)),
+      );
+      setSelectedProfile((prev) =>
+        prev && prev.id === stayId ? { ...prev, paymentStatus: nextStatus } : prev,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update payment status.");
+    }
+  };
+
+  const handleConfirmCheckout = async () => {
+    if (!checkoutTarget) return;
+    setActionBusy(true);
+    try {
+      await apiJson(`/api/owner/tenants/${checkoutTarget.id}/checkout`, {
+        method: "POST",
+      });
+      toast.success(`${checkoutTarget.fullName} checked out. Bed is now vacant.`);
+      setCheckoutTarget(null);
+      setSelectedProfile(null);
+      await loadTenants();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not check out tenant.");
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3.5 pb-6">
+      {/* iOS-style Segmented Control */}
+      <div
+        role="tablist"
+        aria-label="Tenant status"
+        className="grid grid-cols-3 rounded-xl bg-[var(--surface-muted)] p-1 text-xs font-semibold"
+      >
+        {(
+          [
+            { id: "REQUESTED", label: `Requests (${counts.requested})` },
+            { id: "ACTIVE", label: `Active (${counts.active})` },
+            { id: "CHECKED_OUT", label: `Out (${counts.checkedOut})` },
+          ] as const
+        ).map((tab) => {
+          const active = status === tab.id;
+          return (
+            <button
+              key={tab.id}
+              role="tab"
+              type="button"
+              aria-selected={active}
+              onClick={() => {
+                setStatus(tab.id);
+                setPaymentFilter("ALL");
+              }}
+              className={`min-h-9 rounded-lg px-2 tabular-nums transition ${
+                active
+                  ? "bg-[var(--surface)] text-[var(--fg)] shadow-xs"
+                  : "text-[var(--fg-muted)]"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Scoped Search + Filter Toggle */}
+      <div className="flex items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search name, room, or mobile..."
+            className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] pl-9 pr-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowFilters((v) => !v)}
+          aria-pressed={showFilters}
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border transition ${
+            showFilters ||
+            paymentFilter !== "ALL" ||
+            roomTypeFilter !== "ALL" ||
+            occupancyFilter !== "ALL"
+              ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]"
+              : "border-[var(--border)] bg-[var(--surface)] text-[var(--fg-muted)]"
+          }`}
+          aria-label="Toggle filters"
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Filter Chips */}
+      {showFilters && (
+        <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 text-xs">
+          {status === "ACTIVE" && (
+            <ChipRow
+              label="Payment"
+              value={paymentFilter}
+              onChange={setPaymentFilter}
+              options={[
+                { id: "ALL", label: "All" },
+                { id: "PAID", label: "Paid" },
+                { id: "PENDING", label: "Pending" },
+                { id: "OVERDUE", label: "Overdue" },
+                { id: "PARTIAL", label: "Partial" },
+              ]}
+            />
+          )}
+          <ChipRow
+            label="Room Type"
+            value={roomTypeFilter}
+            onChange={setRoomTypeFilter}
+            options={[
+              { id: "ALL", label: "All" },
+              { id: "AC", label: "AC" },
+              { id: "NON_AC", label: "Non-AC" },
+            ]}
+          />
+          <ChipRow
+            label="Occupancy"
+            value={occupancyFilter}
+            onChange={setOccupancyFilter}
+            options={[
+              { id: "ALL", label: "All" },
+              { id: "VACANT", label: "Vacant" },
+              { id: "OCCUPIED", label: "Occupied" },
+              { id: "FULL", label: "Full" },
+            ]}
+          />
+        </div>
+      )}
+
+      {/* List */}
+      {loading ? (
+        <div className="space-y-2.5">
+          <div className="h-20 animate-pulse rounded-2xl bg-[var(--surface)]" />
+          <div className="h-20 animate-pulse rounded-2xl bg-[var(--surface)]" />
+        </div>
+      ) : tenants.length === 0 ? (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-10 text-center">
+          <Users className="mx-auto h-8 w-8 text-[var(--fg-muted)]" />
+          <p className="mt-2 text-sm font-semibold">
+            {status === "REQUESTED"
+              ? "No pending requests"
+              : status === "ACTIVE"
+                ? "No active tenants match"
+                : "No checked-out tenants"}
+          </p>
+          <p className="mt-1 text-xs text-[var(--fg-muted)]">
+            {search || paymentFilter !== "ALL" || roomTypeFilter !== "ALL" || occupancyFilter !== "ALL"
+              ? "Try clearing your search or filters."
+              : status === "REQUESTED"
+                ? "Share your QR code to receive new tenant applications."
+                : ""}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          {tenants.map((t) => (
+            <div
+              key={t.id}
+              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition"
+            >
+              <button
+                type="button"
+                onClick={() => void openProfile(t.id)}
+                className="flex w-full items-center gap-3 text-left"
+              >
+                {t.avatarUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={t.avatarUrl}
+                    alt={t.fullName}
+                    className="h-11 w-11 shrink-0 rounded-full border border-[var(--border)] object-cover"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-xs font-bold text-[var(--accent)]">
+                    {initialsOf(t.fullName)}
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] font-semibold">{t.fullName}</p>
+                  <p className="truncate text-xs tabular-nums text-[var(--fg-muted)]">
+                    Room {t.roomNumber}
+                    {t.bedLabel ? ` • ${t.bedLabel}` : ""} •{" "}
+                    {t.roomType === "AC" ? "AC" : "Non-AC"} • {t.mobileNumber}
+                  </p>
+                </div>
+
+                {t.status === "ACTIVE" && (
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      PAYMENT_STYLES[t.paymentStatus]
+                    }`}
+                  >
+                    {PAYMENT_LABELS[t.paymentStatus]}
+                  </span>
+                )}
+              </button>
+
+              {t.status === "ACTIVE" && (
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-[var(--border)] pt-2.5">
+                  <select
+                    aria-label={`Payment status for ${t.fullName}`}
+                    value={t.paymentStatus}
+                    onChange={(e) =>
+                      void handleUpdatePayment(t.id, e.target.value as PaymentStatus)
+                    }
+                    className="min-h-9 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2.5 text-xs font-medium outline-none focus-visible:border-[var(--accent)]"
+                  >
+                    <option value="PAID">Paid</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="OVERDUE">Overdue</option>
+                    <option value="PARTIAL">Partial</option>
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCheckoutTarget({
+                        id: t.id,
+                        fullName: t.fullName,
+                        roomNumber: t.roomNumber,
+                        bedLabel: t.bedLabel,
+                      })
+                    }
+                    className="min-h-9 rounded-lg bg-red-500/10 px-3 text-xs font-semibold text-red-600 dark:text-red-400"
+                  >
+                    Check Out
+                  </button>
+                </div>
+              )}
+
+              {t.status === "REQUESTED" && (
+                <div className="mt-3 flex gap-2 border-t border-[var(--border)] pt-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setRejectTarget({ id: t.id, fullName: t.fullName })}
+                    className="inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-[var(--border)] px-3 text-xs font-medium text-[var(--fg-muted)] hover:text-red-500"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openAcceptModal({
+                        id: t.id,
+                        fullName: t.fullName,
+                        requestedRoomId: t.roomId,
+                      })
+                    }
+                    className="inline-flex min-h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-fg)]"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Accept &amp; Assign Bed
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Profile Modal / Sheet */}
+      {(selectedProfile || profileLoading) && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-2xl">
+            {profileLoading && !selectedProfile ? (
+              <div className="flex justify-center py-10">
+                <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
+              </div>
+            ) : (
+              selectedProfile && (
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      {(() => {
+                        const photo = selectedProfile.documents.find(
+                          (d) => d.docKind === "PHOTO",
+                        )?.url;
+                        return photo ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={photo}
+                            alt={selectedProfile.fullName}
+                            className="h-14 w-14 rounded-full border border-[var(--border)] object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)]/15 text-base font-bold text-[var(--accent)]">
+                            {initialsOf(selectedProfile.fullName)}
+                          </div>
+                        );
+                      })()}
+                      <div>
+                        <h2 className="text-base font-bold">{selectedProfile.fullName}</h2>
+                        <p className="text-xs text-[var(--fg-muted)]">
+                          {selectedProfile.floorLabel} • Room {selectedProfile.roomNumber}
+                          {selectedProfile.bedLabel ? ` • ${selectedProfile.bedLabel}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProfile(null)}
+                      className="rounded-lg p-1.5 text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
+                      aria-label="Close profile"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {/* Quick contact */}
+                  <div className="flex gap-2">
+                    <a
+                      href={`tel:${selectedProfile.mobileNumber}`}
+                      className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      Call Tenant
+                    </a>
+                    <a
+                      href={`mailto:${selectedProfile.email}`}
+                      className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium"
+                    >
+                      <Mail className="h-3.5 w-3.5" />
+                      Email
+                    </a>
+                  </div>
+
+                  {/* Details */}
+                  <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-xs">
+                    <DetailRow label="Father's Name" value={selectedProfile.fatherName} />
+                    <DetailRow label="Mobile" value={selectedProfile.mobileNumber} mono />
+                    <DetailRow
+                      label="Emergency Contact"
+                      value={selectedProfile.emergencyContact}
+                      mono
+                    />
+                    <DetailRow label="Date of Birth" value={selectedProfile.dob} mono />
+                    <DetailRow label="Joining Date" value={selectedProfile.joiningDate} mono />
+                    {selectedProfile.monthlyRentSnapshot !== null && (
+                      <DetailRow
+                        label="Monthly Rent"
+                        value={`${formatInr(selectedProfile.monthlyRentSnapshot)}/mo`}
+                        mono
+                      />
+                    )}
+                    <DetailRow
+                      label="Working Location"
+                      value={selectedProfile.workingLocation}
+                    />
+                    <DetailRow label="Home Address" value={selectedProfile.homeAddress} />
+                    <DetailRow
+                      label="ID Proof"
+                      value={selectedProfile.idProofType.replace("_", " ")}
+                    />
+                    <DetailRow
+                      label="T&C Accepted"
+                      value={`v${selectedProfile.termsVersion} • ${new Date(
+                        selectedProfile.termsAcceptedAt,
+                      ).toLocaleDateString("en-IN")}`}
+                    />
+                  </div>
+
+                  {/* Private KYC Images */}
+                  <div className="grid grid-cols-2 gap-2">
+                    {selectedProfile.documents.map((doc) => (
+                      <button
+                        key={doc.docKind}
+                        type="button"
+                        onClick={() => doc.url && setLightboxUrl(doc.url)}
+                        className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] text-left"
+                      >
+                        {doc.url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={doc.url}
+                            alt={doc.docKind}
+                            className="h-28 w-full bg-white object-contain"
+                          />
+                        ) : (
+                          <div className="flex h-28 items-center justify-center text-xs text-[var(--fg-muted)]">
+                            Unavailable
+                          </div>
+                        )}
+                        <p className="px-2 py-1 text-center text-xs font-medium text-[var(--fg-muted)]">
+                          {doc.docKind.replace("_", " ")}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Actions */}
+                  {selectedProfile.status === "REQUESTED" && (
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRejectTarget({
+                            id: selectedProfile.id,
+                            fullName: selectedProfile.fullName,
+                          })
+                        }
+                        className="min-h-11 rounded-xl border border-red-500/40 px-4 text-xs font-semibold text-red-500"
+                      >
+                        Reject
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void openAcceptModal({
+                            id: selectedProfile.id,
+                            fullName: selectedProfile.fullName,
+                            requestedRoomId: selectedProfile.requestedRoomId,
+                          })
+                        }
+                        className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+                      >
+                        Accept &amp; Assign Bed
+                      </button>
+                    </div>
+                  )}
+
+                  {selectedProfile.status === "ACTIVE" && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCheckoutTarget({
+                          id: selectedProfile.id,
+                          fullName: selectedProfile.fullName,
+                          roomNumber: selectedProfile.roomNumber,
+                          bedLabel: selectedProfile.bedLabel,
+                        })
+                      }
+                      className="min-h-11 w-full rounded-xl bg-red-600 text-sm font-semibold text-white"
+                    >
+                      Check Out Tenant
+                    </button>
+                  )}
+                </div>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Image Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4"
+          onClick={() => setLightboxUrl(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxUrl}
+            alt="Document preview"
+            className="max-h-[85dvh] max-w-full rounded-xl object-contain"
+          />
+        </div>
+      )}
+
+      {/* Accept & Assign Bed Modal */}
+      {acceptTarget && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-sm space-y-4 rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-2xl">
+            <h2 className="text-base font-semibold">
+              Assign Bed for {acceptTarget.fullName}
+            </h2>
+            {vacantBeds.length === 0 ? (
+              <p className="text-sm text-amber-600 dark:text-amber-400">
+                No vacant beds available right now. Check out a tenant or add a room first.
+              </p>
+            ) : (
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-[var(--fg-muted)]">
+                  Select Vacant Bed
+                </span>
+                <select
+                  value={chosenBedId}
+                  onChange={(e) => setChosenBedId(e.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+                >
+                  {vacantBeds.map((opt) => (
+                    <option key={opt.bedId} value={opt.bedId}>
+                      {opt.floorLabel} • Room {opt.roomNumber} ({opt.bedLabel}) —{" "}
+                      {opt.roomType === "AC" ? "AC" : "Non-AC"}{" "}
+                      {formatInr(opt.effectivePrice)}/mo
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setAcceptTarget(null)}
+                className="min-h-11 rounded-xl border border-[var(--border)] px-4 text-sm font-medium"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAccept}
+                disabled={acceptLoading || vacantBeds.length === 0}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+              >
+                {acceptLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                Confirm Active
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ConfirmModal
+        open={Boolean(rejectTarget)}
+        title={`Reject ${rejectTarget?.fullName}'s request?`}
+        description="This permanently deletes the pending application and uploaded images. They can submit a fresh application later."
+        confirmLabel="Reject & Delete"
+        danger
+        loading={actionBusy}
+        onConfirm={handleConfirmReject}
+        onClose={() => setRejectTarget(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(checkoutTarget)}
+        title={`Check out ${checkoutTarget?.fullName}?`}
+        description={`Room ${checkoutTarget?.roomNumber}${
+          checkoutTarget?.bedLabel ? ` (${checkoutTarget.bedLabel})` : ""
+        } will immediately become vacant for new tenant applications.`}
+        confirmLabel="Check Out"
+        danger
+        loading={actionBusy}
+        onConfirm={handleConfirmCheckout}
+        onClose={() => setCheckoutTarget(null)}
+      />
+    </div>
+  );
+}
+
+function ChipRow({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  options: Array<{ id: string; label: string }>;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <p className="font-medium text-[var(--fg-muted)]">{label}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {options.map((o) => {
+          const active = value === o.id;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              onClick={() => onChange(o.id)}
+              aria-pressed={active}
+              className={`min-h-8 rounded-full px-3 font-medium transition ${
+                active
+                  ? "bg-[var(--accent)] text-[var(--accent-fg)]"
+                  : "bg-[var(--surface-muted)] text-[var(--fg-muted)]"
+              }`}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DetailRow({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-1.5 last:border-b-0 last:pb-0">
+      <span className="shrink-0 text-[var(--fg-muted)]">{label}</span>
+      <span className={`text-right font-medium break-words ${mono ? "tabular-nums" : ""}`}>
+        {value}
+      </span>
+    </div>
+  );
+}
