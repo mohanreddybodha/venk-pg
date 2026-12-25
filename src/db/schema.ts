@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 
-export const pgSettings = pgTable("pg_settings", {
+export const pgSettings = pgTable("app_settings", {
   id: serial("id").primaryKey(),
   pgName: text("pg_name").notNull().default("Sri Venkateswara Men's PG"),
   isInitialized: boolean("is_initialized").notNull().default(false),
