@@ -7,6 +7,7 @@ interface BottomSheetProps {
   open: boolean;
   title: string;
   description?: string;
+  headerPrefix?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   maxWidthClass?: string;
@@ -16,6 +17,7 @@ export function BottomSheet({
   open,
   title,
   description,
+  headerPrefix,
   onClose,
   children,
   maxWidthClass = "max-w-md",
@@ -38,7 +40,7 @@ export function BottomSheet({
 
   return (
     <div
-      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-xs sm:items-center sm:p-4"
+      className="animate-backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-xs sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -47,15 +49,20 @@ export function BottomSheet({
       }}
     >
       <div
-        className={`animate-sheet-up max-h-[88dvh] w-full ${maxWidthClass} overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5`}
+        className={`animate-sheet-up max-h-[90dvh] w-full ${maxWidthClass} overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5`}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border)] sm:hidden" />
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-tight">{title}</h2>
-            {description && (
-              <p className="mt-0.5 text-xs text-[var(--fg-muted)]">{description}</p>
-            )}
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            {headerPrefix}
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-semibold tracking-tight">{title}</h2>
+              {description && (
+                <p className="mt-0.5 truncate text-xs text-[var(--fg-muted)]">
+                  {description}
+                </p>
+              )}
+            </div>
           </div>
           <button
             type="button"

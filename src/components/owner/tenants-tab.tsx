@@ -19,6 +19,7 @@ import { apiJson } from "@/lib/api-client";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { ThemedSelect } from "@/components/themed-select";
+import { SlidingCapsule } from "@/components/sliding-capsule";
 
 type StayStatus = "REQUESTED" | "ACTIVE" | "CHECKED_OUT";
 type PaymentStatus = "PAID" | "PENDING" | "OVERDUE" | "PARTIAL";
@@ -139,9 +140,38 @@ export function TenantsTab({
   const [draftRoomType, setDraftRoomType] = useState("ALL");
   const [draftFloor, setDraftFloor] = useState("ALL");
 
-  const [tenants, setTenants] = useState<TenantListItem[]>([]);
-  const [initialLoaded, setInitialLoaded] = useState(false);
+  // Per-status cache so switching Requests <-> Active <-> Out NEVER shows stale/wrong tab data
+  const [cacheByStatus, setCacheByStatus] = useState<Record<StayStatus, TenantListItem[]>>({
+    REQUESTED: [],
+    ACTIVE: [],
+    CHECKED_OUT: [],
+  });
+  const [loadedByStatus, setLoadedByStatus] = useState<Record<StayStatus, boolean>>({
+    REQUESTED: false,
+    ACTIVE: false,
+    CHECKED_OUT: false,
+  });
   const [loading, setLoading] = useState(true);
+  const requestSeqRef = useRef(0);
+  const tenants = cacheByStatus[status];
+  const currentTabLoaded = loadedByStatus[status];
+
+  const updateCurrentList = useCallback(
+    (updater: (prev: TenantListItem[]) => TenantListItem[], targetStatus: StayStatus = status) => {
+      setCacheByStatus((prev) => {
+        const nextList = updater(prev[targetStatus]);
+        return { ...prev, [targetStatus]: nextList };
+      });
+    },
+    [status],
+  );
+
+  // Instant avatar preview from list item while full profile loads
+  const [profileHeaderFallback, setProfileHeaderFallback] = useState<{
+    fullName: string;
+    subtitle: string;
+    avatarUrl: string | null;
+  } | null>(null);
 
   // Profile sheet state
   const [selectedProfile, setSelectedProfile] = useState<TenantDetail | null>(null);
@@ -223,7 +253,7 @@ export function TenantsTab({
       });
       // Update profile & list immediately
       setSelectedProfile((prev) => (prev ? { ...prev, ...editForm } : prev));
-      setTenants((prev) =>
+      updateCurrentList((prev) =>
         prev.map((item) =>
           item.id === selectedProfile.id
             ? {
@@ -249,39 +279,66 @@ export function TenantsTab({
     roomTypeFilter !== "ALL" ||
     floorFilter !== "ALL";
 
-  const loadTenants = useCallback(async () => {
-    setLoading(true);
-    try {
-      const qs = new URLSearchParams({ status });
-      if (search.trim()) qs.set("q", search.trim());
-      if (status === "ACTIVE" && paymentFilter !== "ALL") qs.set("payment", paymentFilter);
-      if (roomTypeFilter !== "ALL") qs.set("roomType", roomTypeFilter);
-      if (floorFilter !== "ALL") qs.set("floorId", floorFilter);
+  const fetchStatus = useCallback(
+    async (
+      targetStatus: StayStatus,
+      opts?: { silent?: boolean; forceSeq?: number },
+    ) => {
+      const seq = opts?.forceSeq ?? ++requestSeqRef.current;
+      if (!opts?.silent) setLoading(true);
+      try {
+        const qs = new URLSearchParams({ status: targetStatus });
+        if (search.trim()) qs.set("q", search.trim());
+        if (targetStatus === "ACTIVE" && paymentFilter !== "ALL")
+          qs.set("payment", paymentFilter);
+        if (roomTypeFilter !== "ALL") qs.set("roomType", roomTypeFilter);
+        if (floorFilter !== "ALL") qs.set("floorId", floorFilter);
 
-      const res = await apiJson<{
-        counts: { requested: number; active: number; checkedOut: number };
-        floors: Array<{ id: string; label: string }>;
-        tenants: TenantListItem[];
-      }>(`/api/owner/tenants?${qs.toString()}`);
+        const res = await apiJson<{
+          counts: { requested: number; active: number; checkedOut: number };
+          floors: Array<{ id: string; label: string }>;
+          tenants: TenantListItem[];
+        }>(`/api/owner/tenants?${qs.toString()}`);
 
-      setTenants(res.tenants);
-      setCounts(res.counts);
-      setFloorOptions(res.floors ?? []);
-      setInitialLoaded(true);
-      onCountsChangeRef.current(res.counts);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not load tenants.");
-    } finally {
-      setLoading(false);
-    }
-  }, [status, search, paymentFilter, roomTypeFilter, floorFilter]);
+        // Ignore stale out-of-order responses
+        if (!opts?.silent && seq !== requestSeqRef.current) return;
+
+        setCacheByStatus((prev) => ({ ...prev, [targetStatus]: res.tenants }));
+        setLoadedByStatus((prev) => ({ ...prev, [targetStatus]: true }));
+        setCounts(res.counts);
+        setFloorOptions(res.floors ?? []);
+        onCountsChangeRef.current(res.counts);
+      } catch (err) {
+        if (!opts?.silent && seq === requestSeqRef.current) {
+          toast.error(err instanceof Error ? err.message : "Could not load tenants.");
+        }
+      } finally {
+        if (!opts?.silent && seq === requestSeqRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [search, paymentFilter, roomTypeFilter, floorFilter],
+  );
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void loadTenants();
-    }, 180);
+      void fetchStatus(status);
+    }, search ? 180 : 0);
     return () => clearTimeout(timer);
-  }, [loadTenants]);
+  }, [status, search, fetchStatus]);
+
+  // Silently preload the other 2 tabs once so switching tabs is 0ms instant
+  useEffect(() => {
+    if (!loadedByStatus.REQUESTED) return;
+    if (!search && paymentFilter === "ALL" && roomTypeFilter === "ALL" && floorFilter === "ALL") {
+      (["ACTIVE", "CHECKED_OUT"] as StayStatus[]).forEach((st) => {
+        if (!loadedByStatus[st]) {
+          void fetchStatus(st, { silent: true });
+        }
+      });
+    }
+  }, [loadedByStatus, search, paymentFilter, roomTypeFilter, floorFilter, fetchStatus]);
 
   const openFilterSheet = () => {
     setDraftPayment(paymentFilter);
@@ -307,13 +364,21 @@ export function TenantsTab({
     setFilterOpen(false);
   };
 
-  const openProfile = async (stayId: string) => {
+  const openProfile = async (item: TenantListItem) => {
+    setProfileHeaderFallback({
+      fullName: item.fullName,
+      subtitle: `${item.floorLabel} • Room ${item.roomNumber}${
+        item.bedLabel ? ` • ${item.bedLabel}` : ""
+      }`,
+      avatarUrl: item.avatarUrl,
+    });
     setProfileLoading(true);
     try {
-      const res = await apiJson<{ tenant: TenantDetail }>(`/api/owner/tenants/${stayId}`);
+      const res = await apiJson<{ tenant: TenantDetail }>(`/api/owner/tenants/${item.id}`);
       setSelectedProfile(res.tenant);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not load tenant profile.");
+      setProfileHeaderFallback(null);
     } finally {
       setProfileLoading(false);
     }
@@ -373,9 +438,11 @@ export function TenantsTab({
       return;
     }
     // Optimistic instant update on UI
-    const prevTenants = tenants;
+    const prevCache = cacheByStatus;
     const prevCounts = counts;
-    setTenants((prev) => prev.filter((t) => t.id !== acceptTarget.id));
+    const savedTarget = acceptTarget;
+    updateCurrentList((prev) => prev.filter((t) => t.id !== savedTarget.id), "REQUESTED");
+    setLoadedByStatus((prev) => ({ ...prev, ACTIVE: false }));
     setCounts((prev) => {
       const next = {
         requested: Math.max(0, prev.requested - 1),
@@ -385,9 +452,9 @@ export function TenantsTab({
       onCountsChangeRef.current(next);
       return next;
     });
-    const savedTarget = acceptTarget;
     setAcceptTarget(null);
     setSelectedProfile(null);
+    setProfileHeaderFallback(null);
     setAcceptLoading(true);
     try {
       await apiJson(`/api/owner/tenants/${savedTarget.id}/accept`, {
@@ -395,8 +462,9 @@ export function TenantsTab({
         body: JSON.stringify({ bedId: chosenBedId }),
       });
       toast.success(`${savedTarget.fullName} is now Active.`);
+      void fetchStatus("ACTIVE", { silent: true });
     } catch (err) {
-      setTenants(prevTenants);
+      setCacheByStatus(prevCache);
       setCounts(prevCounts);
       onCountsChangeRef.current(prevCounts);
       toast.error(err instanceof Error ? err.message : "Could not accept tenant.");
@@ -408,10 +476,10 @@ export function TenantsTab({
   const handleConfirmReject = async () => {
     if (!rejectTarget) return;
     // Optimistic instant removal
-    const prevTenants = tenants;
+    const prevCache = cacheByStatus;
     const prevCounts = counts;
     const saved = rejectTarget;
-    setTenants((prev) => prev.filter((t) => t.id !== saved.id));
+    updateCurrentList((prev) => prev.filter((t) => t.id !== saved.id), "REQUESTED");
     setCounts((prev) => {
       const next = { ...prev, requested: Math.max(0, prev.requested - 1) };
       onCountsChangeRef.current(next);
@@ -419,12 +487,13 @@ export function TenantsTab({
     });
     setRejectTarget(null);
     setSelectedProfile(null);
+    setProfileHeaderFallback(null);
     setActionBusy(true);
     try {
       await apiJson(`/api/owner/tenants/${saved.id}`, { method: "DELETE" });
       toast.success(`Removed request for ${saved.fullName}.`);
     } catch (err) {
-      setTenants(prevTenants);
+      setCacheByStatus(prevCache);
       setCounts(prevCounts);
       onCountsChangeRef.current(prevCounts);
       toast.error(err instanceof Error ? err.message : "Could not reject request.");
@@ -435,10 +504,11 @@ export function TenantsTab({
 
   const handleUpdatePayment = async (stayId: string, nextStatus: PaymentStatus) => {
     // Optimistic instant update (rolls back only on error)
-    const prevTenants = tenants;
+    const prevCache = cacheByStatus;
     const prevProfile = selectedProfile;
-    setTenants((prev) =>
-      prev.map((t) => (t.id === stayId ? { ...t, paymentStatus: nextStatus } : t)),
+    updateCurrentList(
+      (prev) => prev.map((t) => (t.id === stayId ? { ...t, paymentStatus: nextStatus } : t)),
+      "ACTIVE",
     );
     setSelectedProfile((prev) =>
       prev && prev.id === stayId ? { ...prev, paymentStatus: nextStatus } : prev,
@@ -450,7 +520,7 @@ export function TenantsTab({
       });
       toast.success(`Payment status set to ${PAYMENT_LABELS[nextStatus]}.`);
     } catch (err) {
-      setTenants(prevTenants);
+      setCacheByStatus(prevCache);
       setSelectedProfile(prevProfile);
       toast.error(err instanceof Error ? err.message : "Could not update payment status.");
     }
@@ -459,10 +529,11 @@ export function TenantsTab({
   const handleConfirmCheckout = async () => {
     if (!checkoutTarget) return;
     // Optimistic instant checkout
-    const prevTenants = tenants;
+    const prevCache = cacheByStatus;
     const prevCounts = counts;
     const saved = checkoutTarget;
-    setTenants((prev) => prev.filter((t) => t.id !== saved.id));
+    updateCurrentList((prev) => prev.filter((t) => t.id !== saved.id), "ACTIVE");
+    setLoadedByStatus((prev) => ({ ...prev, CHECKED_OUT: false }));
     setCounts((prev) => {
       const next = {
         requested: prev.requested,
@@ -474,14 +545,16 @@ export function TenantsTab({
     });
     setCheckoutTarget(null);
     setSelectedProfile(null);
+    setProfileHeaderFallback(null);
     setActionBusy(true);
     try {
       await apiJson(`/api/owner/tenants/${saved.id}/checkout`, {
         method: "POST",
       });
       toast.success(`${saved.fullName} checked out. Bed is now vacant.`);
+      void fetchStatus("CHECKED_OUT", { silent: true });
     } catch (err) {
-      setTenants(prevTenants);
+      setCacheByStatus(prevCache);
       setCounts(prevCounts);
       onCountsChangeRef.current(prevCounts);
       toast.error(err instanceof Error ? err.message : "Could not check out tenant.");
@@ -492,50 +565,20 @@ export function TenantsTab({
 
   return (
     <div className="space-y-3.5 pb-6">
-      {/* Capsule-inside-capsule Tab Bar (Google / Gemini style) */}
-      <div
-        role="tablist"
-        aria-label="Tenant status"
-        className="grid grid-cols-3 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1"
-      >
-        {(
-          [
-            { id: "REQUESTED", label: "Requests", count: counts.requested },
-            { id: "ACTIVE", label: "Active", count: counts.active },
-            { id: "CHECKED_OUT", label: "Out", count: counts.checkedOut },
-          ] as const
-        ).map((tab) => {
-          const active = status === tab.id;
-          return (
-            <button
-              key={tab.id}
-              role="tab"
-              type="button"
-              aria-selected={active}
-              onClick={() => {
-                setStatus(tab.id);
-                setPaymentFilter("ALL");
-              }}
-              className={`flex min-h-10 items-center justify-center gap-1.5 rounded-full px-2 text-xs transition active:scale-[0.98] ${
-                active
-                  ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)] shadow-sm"
-                  : "font-medium text-[var(--fg-muted)] hover:text-[var(--fg)]"
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none tabular-nums ${
-                  active
-                    ? "bg-black/15 text-[var(--accent-fg)]"
-                    : "bg-[var(--surface)] text-[var(--fg-muted)]"
-                }`}
-              >
-                {tab.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Smooth Sliding Capsule-in-Capsule Tab Bar */}
+      <SlidingCapsule<StayStatus>
+        ariaLabel="Tenant status"
+        value={status}
+        onChange={(next) => {
+          setStatus(next);
+          setPaymentFilter("ALL");
+        }}
+        options={[
+          { id: "REQUESTED", label: "Requests", badge: counts.requested },
+          { id: "ACTIVE", label: "Active", badge: counts.active },
+          { id: "CHECKED_OUT", label: "Out", badge: counts.checkedOut },
+        ]}
+      />
 
       {/* Full-width Search Bar with Filter Icon inside right edge */}
       <div className="relative w-full">
@@ -561,8 +604,8 @@ export function TenantsTab({
         </button>
       </div>
 
-      {/* Tenant List */}
-      {loading && !initialLoaded ? (
+      {/* Tenant List — never flashes wrong tab's data */}
+      {loading && !currentTabLoaded ? (
         <div className="space-y-3 pt-1" aria-label="Loading tenants">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div
@@ -579,8 +622,8 @@ export function TenantsTab({
           ))}
         </div>
       ) : tenants.length === 0 ? (
-        <div className="flex min-h-[52dvh] items-center justify-center px-4">
-          <div className="w-full max-w-sm rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-6 py-10 text-center">
+        <div className="flex min-h-[52dvh] items-center justify-center px-6">
+          <div className="w-full max-w-sm py-8 text-center">
             <Users className="mx-auto h-9 w-9 text-[var(--fg-muted)]" />
             <p className="mt-3 text-base font-semibold">
               {status === "REQUESTED"
@@ -602,7 +645,7 @@ export function TenantsTab({
               <button
                 type="button"
                 onClick={onOpenQr}
-                className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
+                className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
               >
                 <QrCode className="h-4 w-4" />
                 Share Invite Link &amp; QR
@@ -619,7 +662,7 @@ export function TenantsTab({
             >
               <button
                 type="button"
-                onClick={() => void openProfile(t.id)}
+                onClick={() => void openProfile(t)}
                 className="flex w-full items-center gap-3 text-left"
               >
                 {t.avatarUrl ? (
@@ -781,18 +824,41 @@ export function TenantsTab({
         </div>
       </BottomSheet>
 
-      {/* Tenant Profile Bottom Sheet */}
+      {/* Tenant Profile Bottom Sheet — Avatar positioned directly BEFORE name & room */}
       <BottomSheet
         open={Boolean(selectedProfile || profileLoading)}
-        title={selectedProfile?.fullName ?? "Tenant Profile"}
+        title={selectedProfile?.fullName ?? profileHeaderFallback?.fullName ?? "Tenant Profile"}
         description={
           selectedProfile
             ? `${selectedProfile.floorLabel} • Room ${selectedProfile.roomNumber}${
                 selectedProfile.bedLabel ? ` • ${selectedProfile.bedLabel}` : ""
               }`
-            : undefined
+            : profileHeaderFallback?.subtitle
         }
-        onClose={() => setSelectedProfile(null)}
+        headerPrefix={(() => {
+          const photo =
+            selectedProfile?.documents.find((d) => d.docKind === "PHOTO")?.url ??
+            profileHeaderFallback?.avatarUrl ??
+            null;
+          const displayName =
+            selectedProfile?.fullName ?? profileHeaderFallback?.fullName ?? "";
+          return photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={photo}
+              alt={displayName}
+              className="h-12 w-12 shrink-0 rounded-full border border-[var(--border)] object-cover"
+            />
+          ) : (
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-sm font-bold text-[var(--accent)]">
+              {initialsOf(displayName || "T")}
+            </div>
+          );
+        })()}
+        onClose={() => {
+          setSelectedProfile(null);
+          setProfileHeaderFallback(null);
+        }}
       >
         {profileLoading && !selectedProfile ? (
           <div className="flex justify-center py-10">
@@ -801,38 +867,21 @@ export function TenantsTab({
         ) : (
           selectedProfile && (
             <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                {(() => {
-                  const photo = selectedProfile.documents.find((d) => d.docKind === "PHOTO")?.url;
-                  return photo ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={photo}
-                      alt={selectedProfile.fullName}
-                      className="h-14 w-14 rounded-full border border-[var(--border)] object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)]/15 text-base font-bold text-[var(--accent)]">
-                      {initialsOf(selectedProfile.fullName)}
-                    </div>
-                  );
-                })()}
-                <div className="flex flex-1 gap-2">
-                  <a
-                    href={`tel:${selectedProfile.mobileNumber}`}
-                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium"
-                  >
-                    <Phone className="h-3.5 w-3.5" />
-                    Call
-                  </a>
-                  <a
-                    href={`mailto:${selectedProfile.email}`}
-                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium"
-                  >
-                    <Mail className="h-3.5 w-3.5" />
-                    Email
-                  </a>
-                </div>
+              <div className="flex gap-2">
+                <a
+                  href={`tel:${selectedProfile.mobileNumber}`}
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] text-xs font-medium"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  Call
+                </a>
+                <a
+                  href={`mailto:${selectedProfile.email}`}
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] text-xs font-medium"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Email
+                </a>
               </div>
 
               <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-xs">

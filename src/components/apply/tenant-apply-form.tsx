@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { apiJson, ClientApiError } from "@/lib/api-client";
 import { nameSchema, indianMobileSchema, isoDateSchema } from "@/lib/validation/schemas";
 import { ThemedSelect } from "@/components/themed-select";
+import { SlidingCapsule } from "@/components/sliding-capsule";
 import { SignaturePad } from "./signature-pad";
 
 interface PublicRoom {
@@ -609,37 +610,25 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                   Aadhaar needs front &amp; back. PAN / Driving License needs 1 image.
                 </p>
               </div>
-              <div className="grid grid-cols-3 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1 text-xs font-semibold">
-                {(
-                  [
-                    { id: "AADHAAR", label: "Aadhaar" },
-                    { id: "PAN", label: "PAN" },
-                    { id: "DRIVING_LICENSE", label: "DL" },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setIdProofType(item.id);
-                      if (item.id !== "AADHAAR") {
-                        setUploads((prev) => {
-                          const next = { ...prev };
-                          delete next.ID_BACK;
-                          return next;
-                        });
-                      }
-                    }}
-                    className={`min-h-9 rounded-full transition active:scale-[0.98] ${
-                      idProofType === item.id
-                        ? "bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm"
-                        : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
+              <SlidingCapsule<IdProofType>
+                ariaLabel="ID proof type"
+                value={idProofType}
+                onChange={(next) => {
+                  setIdProofType(next);
+                  if (next !== "AADHAAR") {
+                    setUploads((prev) => {
+                      const updated = { ...prev };
+                      delete updated.ID_BACK;
+                      return updated;
+                    });
+                  }
+                }}
+                options={[
+                  { id: "AADHAAR", label: "Aadhaar" },
+                  { id: "PAN", label: "PAN" },
+                  { id: "DRIVING_LICENSE", label: "DL" },
+                ]}
+              />
 
               <UploadSlotCard
                 title={idProofType === "AADHAAR" ? "Aadhaar Front" : "ID Card Image"}
@@ -666,29 +655,17 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
             <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">Signature</h3>
-                <div className="inline-flex rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-0.5 text-xs font-medium">
-                  <button
-                    type="button"
-                    onClick={() => setSigMode("draw")}
-                    className={`rounded-full px-3 py-1 transition ${
-                      sigMode === "draw"
-                        ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)] shadow-xs"
-                        : "text-[var(--fg-muted)]"
-                    }`}
-                  >
-                    Draw
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSigMode("upload")}
-                    className={`rounded-full px-3 py-1 transition ${
-                      sigMode === "upload"
-                        ? "bg-[var(--accent)] font-semibold text-[var(--accent-fg)] shadow-xs"
-                        : "text-[var(--fg-muted)]"
-                    }`}
-                  >
-                    Upload
-                  </button>
+                <div className="w-36">
+                  <SlidingCapsule<"draw" | "upload">
+                    compact
+                    ariaLabel="Signature mode"
+                    value={sigMode}
+                    onChange={setSigMode}
+                    options={[
+                      { id: "draw", label: "Draw" },
+                      { id: "upload", label: "Upload" },
+                    ]}
+                  />
                 </div>
               </div>
 

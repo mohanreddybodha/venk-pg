@@ -14,13 +14,13 @@
 }
 
 .dark {
-  /* True dark black canvas with elevated charcoal-gray surfaces */
+  /* Vercel / Resend firm true-black palette */
   --bg: #000000;
-  --surface: #1c1c1f;
-  --surface-muted: #27272b;
-  --border: #323238;
-  --fg: #fafafa;
-  --fg-muted: #b4b4bd;
+  --surface: #0a0a0a;
+  --surface-muted: #171717;
+  --border: #262626;
+  --fg: #ededed;
+  --fg-muted: #a1a1a1;
   --accent: #14b8a6;
   --accent-fg: #042f2e;
   --danger: #f87171;
@@ -100,9 +100,10 @@ body {
 .dark .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    #1c1c1f 25%,
-    #2e2e34 50%,
-    #1c1c1f 75%
+    #0a0a0a 25%,
+    #1c1c1c 50%,
+    #0a0a0a 75%
   );
   background-size: 200% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
 }

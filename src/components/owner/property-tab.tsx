@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
 import { ConfirmModal } from "@/components/confirm-modal";
 import { BottomSheet } from "@/components/bottom-sheet";
+import { SlidingCapsule } from "@/components/sliding-capsule";
 
 interface BedItem {
   id: string;
@@ -389,24 +390,26 @@ export function PropertyTab() {
         </button>
       </div>
 
-      {/* Empty State with actionable CTA */}
+      {/* Empty State without box background */}
       {data && data.floors.length === 0 ? (
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-10 text-center">
-          <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--accent)]">
-            <BedDouble className="h-6 w-6" />
+        <section className="flex min-h-[48dvh] items-center justify-center px-6">
+          <div className="text-center">
+            <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--accent)]">
+              <BedDouble className="h-6 w-6" />
+            </div>
+            <h2 className="mt-3 text-base font-semibold">No floors yet</h2>
+            <p className="mt-1 text-xs text-[var(--fg-muted)]">
+              Add your first floor and configure rooms so tenants can choose a room.
+            </p>
+            <button
+              type="button"
+              onClick={openAddFloor}
+              className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--accent)] px-5 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4" />
+              Add First Floor
+            </button>
           </div>
-          <h2 className="mt-3 text-base font-semibold">No floors yet</h2>
-          <p className="mt-1 text-xs text-[var(--fg-muted)]">
-            Add your first floor and configure rooms so tenants can choose a room.
-          </p>
-          <button
-            type="button"
-            onClick={openAddFloor}
-            className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
-          >
-            <Plus className="h-4 w-4" />
-            Add First Floor
-          </button>
         </section>
       ) : (
         <div className="space-y-3">
@@ -649,29 +652,18 @@ export function PropertyTab() {
             </label>
           </div>
 
-          {/* Capsule-inside-capsule AC / Non-AC Control (Google / Gemini style) */}
+          {/* Smooth Sliding Capsule-in-Capsule AC / Non-AC Control */}
           <div className="space-y-1">
             <span className="text-xs font-medium text-[var(--fg-muted)]">Room Type</span>
-            <div className="grid grid-cols-2 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] p-1">
-              {(["AC", "NON_AC"] as const).map((t) => {
-                const active = roomType === t;
-                return (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setRoomType(t)}
-                    aria-pressed={active}
-                    className={`min-h-10 rounded-full text-sm font-semibold transition active:scale-[0.98] ${
-                      active
-                        ? "bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm"
-                        : "text-[var(--fg-muted)] hover:text-[var(--fg)]"
-                    }`}
-                  >
-                    {t === "AC" ? "AC" : "Non-AC"}
-                  </button>
-                );
-              })}
-            </div>
+            <SlidingCapsule<"AC" | "NON_AC">
+              ariaLabel="Room type"
+              value={roomType}
+              onChange={setRoomType}
+              options={[
+                { id: "AC", label: "AC" },
+                { id: "NON_AC", label: "Non-AC" },
+              ]}
+            />
           </div>
 
           {/* Bed Count Stepper */}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BedDouble,
   Home,
@@ -55,6 +55,37 @@ export function OwnerShell() {
   const [activeTab, setActiveTab] = useState<TabId>("tenants");
   const [qrOpen, setQrOpen] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const TAB_ORDER: TabId[] = ["tenants", "property", "settings"];
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      ["INPUT", "TEXTAREA", "SELECT", "BUTTON", "CANVAS", "A"].includes(target.tagName)
+    ) {
+      touchStartRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    const t = e.changedTouches[0];
+    if (!start || !t) return;
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+    const idx = TAB_ORDER.indexOf(activeTab);
+    if (dx < 0 && idx < TAB_ORDER.length - 1) {
+      setActiveTab(TAB_ORDER[idx + 1]!);
+    } else if (dx > 0 && idx > 0) {
+      setActiveTab(TAB_ORDER[idx - 1]!);
+    }
+  };
 
   const loadBootstrap = useCallback(async () => {
     setLoading(true);
@@ -328,8 +359,12 @@ export function OwnerShell() {
         </button>
       </header>
 
-      {/* Main Content — keep tabs mounted in memory for instant 0ms switching (no skeleton flash) */}
-      <main className="flex-1 px-4 pt-4 pb-24">
+      {/* Main Content — swipe horizontally to switch tabs; kept mounted for 0ms instant switching */}
+      <main
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="flex-1 px-4 pt-4 pb-24"
+      >
         <div className={activeTab === "tenants" ? "block" : "hidden"}>
           <TenantsTab
             onCountsChange={handleCountsChange}
