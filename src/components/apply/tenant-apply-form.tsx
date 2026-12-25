@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { apiJson, ClientApiError } from "@/lib/api-client";
 import { nameSchema, indianMobileSchema, isoDateSchema } from "@/lib/validation/schemas";
+import { ThemedSelect } from "@/components/themed-select";
 import { SignaturePad } from "./signature-pad";
 
 interface PublicRoom {
@@ -174,9 +175,6 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
     if (homeAddress.trim().length < 5) {
       next.homeAddress = "Enter your complete home address.";
     }
-    if (!requestedRoomId || selectedRoom?.isFull) {
-      next.requestedRoomId = "Please choose an available room.";
-    }
 
     setErrors(next);
     if (Object.keys(next).length > 0) {
@@ -255,6 +253,17 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
   };
 
   const validateStep2 = (): boolean => {
+    if (!requestedRoomId || selectedRoom?.isFull) {
+      setErrors((prev) => ({ ...prev, requestedRoomId: "Please choose an available room." }));
+      toast.error("Please select a floor and available room.");
+      return false;
+    }
+    setErrors((prev) => {
+      if (!prev.requestedRoomId) return prev;
+      const next = { ...prev };
+      delete next.requestedRoomId;
+      return next;
+    });
     if (!uploads.PHOTO) {
       toast.error("Please upload your recent photo.");
       return false;
@@ -498,15 +507,31 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
               </label>
             </div>
 
-            {/* Preferred Room Dropdowns */}
-            <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <div>
-                <h3 className="text-sm font-semibold">Floor &amp; Room</h3>
-                <p className="text-xs text-[var(--fg-muted)]">
-                  Select a floor to view available rooms and monthly rent.
-                </p>
-              </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (validateStep1()) setStep(2);
+              }}
+              className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98]"
+            >
+              Next: Room &amp; Documents
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
+        {/* STEP 2: Room Selection, Photos, ID Proof & Signature */}
+        {step === 2 && (
+          <div className="space-y-4">
+            <div className="space-y-0.5">
+              <h2 className="text-lg font-semibold tracking-tight">Room &amp; Documents</h2>
+              <p className="text-xs text-[var(--fg-muted)]">
+                Pick an available room first. High-res photos auto-compress privately.
+              </p>
+            </div>
+
+            {/* Preferred Room Themed Dropdowns at TOP of Step 2 */}
+            <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
               {allRooms.length === 0 ? (
                 <p className="py-3 text-center text-xs text-[var(--fg-muted)]">
                   Rooms are currently being updated. Please check back or contact the owner.
@@ -517,74 +542,56 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[var(--fg-muted)]">Floor</span>
-                    <select
-                      value={selectedFloor?.id ?? ""}
-                      onChange={(e) => {
-                        setRequestedFloorId(e.target.value);
-                        setRequestedRoomId("");
-                      }}
-                      className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
-                    >
-                      {data.floors.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <ThemedSelect
+                    label="Floor"
+                    placeholder="Select floor"
+                    sheetTitle="Select Floor"
+                    value={selectedFloor?.id ?? ""}
+                    options={data.floors.map((f) => {
+                      const vacant = f.rooms.reduce((acc, r) => acc + r.vacantBeds, 0);
+                      return {
+                        value: f.id,
+                        label: f.label,
+                        subtitle: `${f.rooms.length} ${f.rooms.length === 1 ? "room" : "rooms"}`,
+                        badge: vacant > 0 ? `${vacant} vacant` : "Full",
+                        badgeTone: vacant > 0 ? "success" : "danger",
+                      };
+                    })}
+                    onChange={(nextFloorId) => {
+                      setRequestedFloorId(nextFloorId);
+                      setRequestedRoomId("");
+                    }}
+                  />
 
-                  <label className="block space-y-1">
-                    <span className="text-xs font-medium text-[var(--fg-muted)]">
-                      Room Number
-                    </span>
-                    <select
-                      value={requestedRoomId}
-                      onChange={(e) => setRequestedRoomId(e.target.value)}
-                      className={`min-h-11 w-full rounded-xl border bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)] ${
-                        errors.requestedRoomId ? "border-red-500" : "border-[var(--border)]"
-                      }`}
-                    >
-                      <option value="">Select a room</option>
-                      {(selectedFloor?.rooms ?? []).map((room) => (
-                        <option key={room.id} value={room.id} disabled={room.isFull}>
-                          Room {room.roomNumber} — {room.roomType === "AC" ? "AC" : "Non-AC"} •{" "}
-                          {formatInr(room.effectivePrice)}/mo{" "}
-                          {room.isFull ? "(Full)" : `(${room.vacantBeds} vacant)`}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <ThemedSelect
+                    label="Room Number"
+                    placeholder="Select room"
+                    sheetTitle={`Rooms — ${selectedFloor?.label ?? ""}`}
+                    value={requestedRoomId}
+                    error={errors.requestedRoomId}
+                    options={(selectedFloor?.rooms ?? []).map((room) => ({
+                      value: room.id,
+                      label: `Room ${room.roomNumber}`,
+                      subtitle: `${room.roomType === "AC" ? "AC" : "Non-AC"} • ${formatInr(
+                        room.effectivePrice,
+                      )}/mo`,
+                      badge: room.isFull ? "Full" : `${room.vacantBeds} vacant`,
+                      badgeTone: room.isFull ? "danger" : "success",
+                      disabled: room.isFull,
+                    }))}
+                    onChange={(nextRoomId) => {
+                      setRequestedRoomId(nextRoomId);
+                      setErrors((prev) => {
+                        if (!prev.requestedRoomId) return prev;
+                        const next = { ...prev };
+                        delete next.requestedRoomId;
+                        return next;
+                      });
+                    }}
+                  />
                 </div>
               )}
-              {errors.requestedRoomId && (
-                <p className="text-xs text-red-500">{errors.requestedRoomId}</p>
-              )}
             </section>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (validateStep1()) setStep(2);
-              }}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98]"
-            >
-              Next: Upload Documents
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
-        {/* STEP 2: Photos, ID Proof & Signature */}
-        {step === 2 && (
-          <div className="space-y-4">
-            <div className="space-y-0.5">
-              <h2 className="text-lg font-semibold tracking-tight">Documents</h2>
-              <p className="text-xs text-[var(--fg-muted)]">
-                Stored privately for owner verification. High-res photos auto-compress.
-              </p>
-            </div>
 
             <UploadSlotCard
               title="Recent Photo (Selfie)"
@@ -873,8 +880,9 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
             <button
               type="button"
               onClick={() => {
+                const kind = conflictModal.kind;
                 setConflictModal(null);
-                setStep(1);
+                setStep(kind === "ROOM_FULL" ? 2 : 1);
               }}
               className="min-h-11 w-full rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)]"
             >

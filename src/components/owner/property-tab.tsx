@@ -164,13 +164,35 @@ export function PropertyTab() {
     }
     setFloorSaving(true);
     try {
-      await apiJson("/api/owner/floors", {
+      const created = await apiJson<{
+        floor: { id: string; floorNumber: number; label: string };
+      }>("/api/owner/floors", {
         method: "POST",
         body: JSON.stringify({ floorNumber: num, label: floorLabel.trim() }),
       });
+      setData((prev) => {
+        if (!prev) return prev;
+        const nextFloors = [
+          ...prev.floors,
+          {
+            id: created.floor.id,
+            floorNumber: created.floor.floorNumber,
+            label: created.floor.label,
+            totalRooms: 0,
+            totalBeds: 0,
+            vacantBeds: 0,
+            rooms: [],
+          },
+        ].sort((a, b) => a.floorNumber - b.floorNumber);
+        return {
+          ...prev,
+          summary: { ...prev.summary, totalFloors: nextFloors.length },
+          floors: nextFloors,
+        };
+      });
+      setExpandedFloors((prev) => ({ ...prev, [created.floor.id]: true }));
       toast.success(`${floorLabel.trim()} added.`);
       setFloorSheetOpen(false);
-      await loadProperty();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not add floor.");
     } finally {
@@ -231,22 +253,60 @@ export function PropertyTab() {
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
+    // Optimistic delete so UI feels instant
+    const prevData = data;
+    const saved = deleteTarget;
+    if (data) {
+      if (saved.kind === "floor") {
+        const nextFloors = data.floors.filter((f) => f.id !== saved.item.id);
+        setData({
+          ...data,
+          summary: {
+            ...data.summary,
+            totalFloors: Math.max(0, data.summary.totalFloors - 1),
+          },
+          floors: nextFloors,
+        });
+      } else {
+        const nextFloors = data.floors.map((f) => {
+          if (f.id !== saved.item.floorId) return f;
+          const nextRooms = f.rooms.filter((r) => r.id !== saved.item.id);
+          return {
+            ...f,
+            rooms: nextRooms,
+            totalRooms: nextRooms.length,
+            totalBeds: nextRooms.reduce((a, r) => a + r.totalBeds, 0),
+            vacantBeds: nextRooms.reduce((a, r) => a + r.vacantBeds, 0),
+          };
+        });
+        setData({
+          ...data,
+          summary: {
+            ...data.summary,
+            totalRooms: Math.max(0, data.summary.totalRooms - 1),
+            totalBeds: Math.max(0, data.summary.totalBeds - saved.item.totalBeds),
+            vacantBeds: Math.max(0, data.summary.vacantBeds - saved.item.vacantBeds),
+          },
+          floors: nextFloors,
+        });
+      }
+    }
+    setDeleteTarget(null);
     setDeleting(true);
     try {
-      if (deleteTarget.kind === "floor") {
-        await apiJson(`/api/owner/floors/${deleteTarget.item.id}`, {
+      if (saved.kind === "floor") {
+        await apiJson(`/api/owner/floors/${saved.item.id}`, {
           method: "DELETE",
         });
-        toast.success(`${deleteTarget.item.label} deleted.`);
+        toast.success(`${saved.item.label} deleted.`);
       } else {
-        await apiJson(`/api/owner/rooms/${deleteTarget.item.id}`, {
+        await apiJson(`/api/owner/rooms/${saved.item.id}`, {
           method: "DELETE",
         });
-        toast.success(`Room ${deleteTarget.item.roomNumber} deleted.`);
+        toast.success(`Room ${saved.item.roomNumber} deleted.`);
       }
-      setDeleteTarget(null);
-      await loadProperty();
     } catch (err) {
+      if (prevData) setData(prevData);
       toast.error(err instanceof Error ? err.message : "Could not delete item.");
     } finally {
       setDeleting(false);
@@ -318,13 +378,24 @@ export function PropertyTab() {
         </button>
       </div>
 
-      {/* Empty State */}
+      {/* Empty State with actionable CTA */}
       {data && data.floors.length === 0 ? (
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-10 text-center">
           <div className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-muted)] text-[var(--accent)]">
             <BedDouble className="h-6 w-6" />
           </div>
           <h2 className="mt-3 text-base font-semibold">No floors yet</h2>
+          <p className="mt-1 text-xs text-[var(--fg-muted)]">
+            Add your first floor and configure rooms so tenants can choose a room.
+          </p>
+          <button
+            type="button"
+            onClick={openAddFloor}
+            className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
+          >
+            <Plus className="h-4 w-4" />
+            Add First Floor
+          </button>
         </section>
       ) : (
         <div className="space-y-3">

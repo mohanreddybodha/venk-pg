@@ -6,6 +6,7 @@ import {
   Loader2,
   Mail,
   Phone,
+  QrCode,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -110,8 +111,10 @@ function formatInr(amount: number): string {
 
 export function TenantsTab({
   onCountsChange,
+  onOpenQr,
 }: {
   onCountsChange: (counts: { requested: number; active: number; checkedOut: number }) => void;
+  onOpenQr: () => void;
 }) {
   // Store callback in a ref so parent re-renders never trigger infinite fetch loops
   const onCountsChangeRef = useRef(onCountsChange);
@@ -133,6 +136,7 @@ export function TenantsTab({
   const [draftOccupancy, setDraftOccupancy] = useState("ALL");
 
   const [tenants, setTenants] = useState<TenantListItem[]>([]);
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Profile sheet state
@@ -181,6 +185,7 @@ export function TenantsTab({
 
       setTenants(res.tenants);
       setCounts(res.counts);
+      setInitialLoaded(true);
       onCountsChangeRef.current(res.counts);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not load tenants.");
@@ -285,17 +290,33 @@ export function TenantsTab({
       toast.error("Please choose a vacant bed.");
       return;
     }
+    // Optimistic instant update on UI
+    const prevTenants = tenants;
+    const prevCounts = counts;
+    setTenants((prev) => prev.filter((t) => t.id !== acceptTarget.id));
+    setCounts((prev) => {
+      const next = {
+        requested: Math.max(0, prev.requested - 1),
+        active: prev.active + 1,
+        checkedOut: prev.checkedOut,
+      };
+      onCountsChangeRef.current(next);
+      return next;
+    });
+    const savedTarget = acceptTarget;
+    setAcceptTarget(null);
+    setSelectedProfile(null);
     setAcceptLoading(true);
     try {
-      await apiJson(`/api/owner/tenants/${acceptTarget.id}/accept`, {
+      await apiJson(`/api/owner/tenants/${savedTarget.id}/accept`, {
         method: "POST",
         body: JSON.stringify({ bedId: chosenBedId }),
       });
-      toast.success(`${acceptTarget.fullName} is now Active.`);
-      setAcceptTarget(null);
-      setSelectedProfile(null);
-      await loadTenants();
+      toast.success(`${savedTarget.fullName} is now Active.`);
     } catch (err) {
+      setTenants(prevTenants);
+      setCounts(prevCounts);
+      onCountsChangeRef.current(prevCounts);
       toast.error(err instanceof Error ? err.message : "Could not accept tenant.");
     } finally {
       setAcceptLoading(false);
@@ -304,14 +325,26 @@ export function TenantsTab({
 
   const handleConfirmReject = async () => {
     if (!rejectTarget) return;
+    // Optimistic instant removal
+    const prevTenants = tenants;
+    const prevCounts = counts;
+    const saved = rejectTarget;
+    setTenants((prev) => prev.filter((t) => t.id !== saved.id));
+    setCounts((prev) => {
+      const next = { ...prev, requested: Math.max(0, prev.requested - 1) };
+      onCountsChangeRef.current(next);
+      return next;
+    });
+    setRejectTarget(null);
+    setSelectedProfile(null);
     setActionBusy(true);
     try {
-      await apiJson(`/api/owner/tenants/${rejectTarget.id}`, { method: "DELETE" });
-      toast.success(`Removed request for ${rejectTarget.fullName}.`);
-      setRejectTarget(null);
-      setSelectedProfile(null);
-      await loadTenants();
+      await apiJson(`/api/owner/tenants/${saved.id}`, { method: "DELETE" });
+      toast.success(`Removed request for ${saved.fullName}.`);
     } catch (err) {
+      setTenants(prevTenants);
+      setCounts(prevCounts);
+      onCountsChangeRef.current(prevCounts);
       toast.error(err instanceof Error ? err.message : "Could not reject request.");
     } finally {
       setActionBusy(false);
@@ -319,35 +352,56 @@ export function TenantsTab({
   };
 
   const handleUpdatePayment = async (stayId: string, nextStatus: PaymentStatus) => {
+    // Optimistic instant update (rolls back only on error)
+    const prevTenants = tenants;
+    const prevProfile = selectedProfile;
+    setTenants((prev) =>
+      prev.map((t) => (t.id === stayId ? { ...t, paymentStatus: nextStatus } : t)),
+    );
+    setSelectedProfile((prev) =>
+      prev && prev.id === stayId ? { ...prev, paymentStatus: nextStatus } : prev,
+    );
     try {
       await apiJson(`/api/owner/tenants/${stayId}/payment`, {
         method: "PATCH",
         body: JSON.stringify({ paymentStatus: nextStatus }),
       });
       toast.success(`Payment status set to ${PAYMENT_LABELS[nextStatus]}.`);
-      setTenants((prev) =>
-        prev.map((t) => (t.id === stayId ? { ...t, paymentStatus: nextStatus } : t)),
-      );
-      setSelectedProfile((prev) =>
-        prev && prev.id === stayId ? { ...prev, paymentStatus: nextStatus } : prev,
-      );
     } catch (err) {
+      setTenants(prevTenants);
+      setSelectedProfile(prevProfile);
       toast.error(err instanceof Error ? err.message : "Could not update payment status.");
     }
   };
 
   const handleConfirmCheckout = async () => {
     if (!checkoutTarget) return;
+    // Optimistic instant checkout
+    const prevTenants = tenants;
+    const prevCounts = counts;
+    const saved = checkoutTarget;
+    setTenants((prev) => prev.filter((t) => t.id !== saved.id));
+    setCounts((prev) => {
+      const next = {
+        requested: prev.requested,
+        active: Math.max(0, prev.active - 1),
+        checkedOut: prev.checkedOut + 1,
+      };
+      onCountsChangeRef.current(next);
+      return next;
+    });
+    setCheckoutTarget(null);
+    setSelectedProfile(null);
     setActionBusy(true);
     try {
-      await apiJson(`/api/owner/tenants/${checkoutTarget.id}/checkout`, {
+      await apiJson(`/api/owner/tenants/${saved.id}/checkout`, {
         method: "POST",
       });
-      toast.success(`${checkoutTarget.fullName} checked out. Bed is now vacant.`);
-      setCheckoutTarget(null);
-      setSelectedProfile(null);
-      await loadTenants();
+      toast.success(`${saved.fullName} checked out. Bed is now vacant.`);
     } catch (err) {
+      setTenants(prevTenants);
+      setCounts(prevCounts);
+      onCountsChangeRef.current(prevCounts);
       toast.error(err instanceof Error ? err.message : "Could not check out tenant.");
     } finally {
       setActionBusy(false);
@@ -419,7 +473,7 @@ export function TenantsTab({
       </div>
 
       {/* Tenant List */}
-      {loading ? (
+      {loading && !initialLoaded ? (
         <div className="space-y-2.5">
           <div className="h-20 animate-pulse rounded-2xl bg-[var(--surface)]" />
           <div className="h-20 animate-pulse rounded-2xl bg-[var(--surface)]" />
@@ -438,9 +492,21 @@ export function TenantsTab({
             {search || hasActiveFilter
               ? "Try clearing your search or filters."
               : status === "REQUESTED"
-                ? "Share your QR code from the top header to receive new applications."
-                : "Checked-out tenant records appear here for reference."}
+                ? "Share your invite link or QR code to start receiving applications."
+                : status === "ACTIVE"
+                  ? "Approve a pending request to add an active tenant."
+                  : "Checked-out tenant records appear here for reference."}
           </p>
+          {!search && !hasActiveFilter && status === "REQUESTED" && (
+            <button
+              type="button"
+              onClick={onOpenQr}
+              className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
+            >
+              <QrCode className="h-4 w-4" />
+              Share Invite Link &amp; QR
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-2.5">

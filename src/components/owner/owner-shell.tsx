@@ -301,7 +301,10 @@ export function OwnerShell() {
       {/* Main Content */}
       <main className="flex-1 px-4 pt-4 pb-24">
         {activeTab === "tenants" && (
-          <TenantsTab onCountsChange={handleCountsChange} />
+          <TenantsTab
+            onCountsChange={handleCountsChange}
+            onOpenQr={() => setQrOpen(true)}
+          />
         )}
 
         {activeTab === "property" && <PropertyTab />}
