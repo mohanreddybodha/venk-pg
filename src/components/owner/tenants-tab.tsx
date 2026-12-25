@@ -860,9 +860,7 @@ export function TenantsTab({
                 />
                 <DetailRow
                   label="T&C Accepted"
-                  value={`v${selectedProfile.termsVersion} • ${new Date(
-                    selectedProfile.termsAcceptedAt,
-                  ).toLocaleDateString("en-IN")}`}
+                  value={new Date(selectedProfile.termsAcceptedAt).toLocaleDateString("en-IN")}
                 />
               </div>
 

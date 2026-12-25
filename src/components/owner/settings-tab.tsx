@@ -157,7 +157,7 @@ export function SettingsTab({
             <div className="min-w-0">
               <p className="text-[15px] font-semibold">Terms &amp; Conditions</p>
               <p className="text-xs text-[var(--fg-muted)]">
-                Version {settings.termsVersion} • Shown on tenant form Step 3
+                Rules tenants agree to before applying
               </p>
             </div>
           </div>
@@ -312,7 +312,7 @@ export function SettingsTab({
       <BottomSheet
         open={termsSheet}
         title="Terms & Conditions"
-        description={`Plain formatted text shown to tenants in Step 3 (currently v${settings.termsVersion}).`}
+        description="Rules shown to tenants before submitting their application."
         onClose={() => setTermsSheet(false)}
       >
         <form

@@ -526,7 +526,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
             <div className="space-y-0.5">
               <h2 className="text-lg font-semibold tracking-tight">Room &amp; Documents</h2>
               <p className="text-xs text-[var(--fg-muted)]">
-                Pick an available room first. High-res photos auto-compress privately.
+                Choose an available room. Your documents stay private and secure.
               </p>
             </div>
 
@@ -762,7 +762,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                 className="mt-0.5 h-5 w-5 accent-[var(--accent)]"
               />
               <span className="text-sm leading-snug">
-                I have read and agree to the PG Terms &amp; Conditions (v{data.termsVersion}).
+                I have read and agree to the PG Terms &amp; Conditions.
               </span>
             </label>
 
@@ -1001,9 +1001,7 @@ function UploadSlotCard({
           />
           <div className="min-w-0 text-xs">
             <p className="font-medium text-emerald-600 dark:text-emerald-400">Uploaded</p>
-            <p className="tabular-nums text-[var(--fg-muted)]">
-              {(slot.sizeBytes / 1024).toFixed(0)} KB compressed
-            </p>
+            <p className="text-[var(--fg-muted)]">Ready to submit</p>
           </div>
         </div>
       )}
