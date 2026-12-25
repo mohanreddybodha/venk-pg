@@ -10,9 +10,7 @@ import {
   ChevronRight,
   Loader2,
   Pencil,
-  Snowflake,
   Upload,
-  Wind,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson, ClientApiError } from "@/lib/api-client";
@@ -75,6 +73,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
   const [dob, setDob] = useState("");
   const [workingLocation, setWorkingLocation] = useState("");
   const [homeAddress, setHomeAddress] = useState("");
+  const [requestedFloorId, setRequestedFloorId] = useState("");
   const [requestedRoomId, setRequestedRoomId] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -121,6 +120,12 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
   useEffect(() => {
     void loadForm();
   }, [loadForm]);
+
+  const selectedFloor = useMemo(() => {
+    if (!data) return null;
+    if (requestedFloorId) return data.floors.find((f) => f.id === requestedFloorId) ?? null;
+    return data.floors[0] ?? null;
+  }, [data, requestedFloorId]);
 
   const selectedRoom = useMemo(() => {
     if (!data || !requestedRoomId) return null;
@@ -493,76 +498,64 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
               </label>
             </div>
 
-            {/* Preferred Room Picker */}
+            {/* Preferred Room Dropdowns */}
             <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-              <h3 className="text-sm font-semibold">Room</h3>
+              <div>
+                <h3 className="text-sm font-semibold">Floor &amp; Room</h3>
+                <p className="text-xs text-[var(--fg-muted)]">
+                  Select a floor to view available rooms and monthly rent.
+                </p>
+              </div>
 
               {allRooms.length === 0 ? (
-                <p className="py-4 text-center text-xs text-[var(--fg-muted)]">
+                <p className="py-3 text-center text-xs text-[var(--fg-muted)]">
                   Rooms are currently being updated. Please check back or contact the owner.
                 </p>
               ) : allRoomsFull ? (
-                <p className="py-4 text-center text-xs text-amber-600 dark:text-amber-400">
+                <p className="py-3 text-center text-xs text-amber-600 dark:text-amber-400">
                   All beds are currently occupied. Please contact the PG owner.
                 </p>
               ) : (
-                <div className="space-y-3">
-                  {data.floors.map((floor) =>
-                    floor.rooms.length === 0 ? null : (
-                      <div key={floor.id} className="space-y-1.5">
-                        <p className="text-xs font-medium text-[var(--fg-muted)]">
-                          {floor.label}
-                        </p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {floor.rooms.map((room) => {
-                            const selected = requestedRoomId === room.id;
-                            return (
-                              <button
-                                key={room.id}
-                                type="button"
-                                disabled={room.isFull}
-                                onClick={() => setRequestedRoomId(room.id)}
-                                className={`flex flex-col items-start rounded-xl border p-3 text-left transition active:scale-[0.98] ${
-                                  room.isFull
-                                    ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-muted)] opacity-55"
-                                    : selected
-                                      ? "border-[var(--accent)] bg-[var(--accent)]/10 ring-1 ring-[var(--accent)]"
-                                      : "border-[var(--border)] bg-[var(--bg)] hover:border-[var(--accent)]/50"
-                                }`}
-                              >
-                                <div className="flex w-full items-center justify-between gap-1">
-                                  <span className="text-sm font-semibold tabular-nums">
-                                    Room {room.roomNumber}
-                                  </span>
-                                  {room.isFull ? (
-                                    <span className="rounded-full bg-red-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-red-500">
-                                      Full
-                                    </span>
-                                  ) : (
-                                    <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                                      {room.vacantBeds} left
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="mt-1 flex items-center gap-1.5 text-xs text-[var(--fg-muted)]">
-                                  {room.roomType === "AC" ? (
-                                    <Snowflake className="h-3 w-3 text-sky-500" />
-                                  ) : (
-                                    <Wind className="h-3 w-3" />
-                                  )}
-                                  <span>{room.roomType === "AC" ? "AC" : "Non-AC"}</span>
-                                  <span>•</span>
-                                  <span className="tabular-nums font-medium text-[var(--fg)]">
-                                    {formatInr(room.effectivePrice)}
-                                  </span>
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ),
-                  )}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-[var(--fg-muted)]">Floor</span>
+                    <select
+                      value={selectedFloor?.id ?? ""}
+                      onChange={(e) => {
+                        setRequestedFloorId(e.target.value);
+                        setRequestedRoomId("");
+                      }}
+                      className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+                    >
+                      {data.floors.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="text-xs font-medium text-[var(--fg-muted)]">
+                      Room Number
+                    </span>
+                    <select
+                      value={requestedRoomId}
+                      onChange={(e) => setRequestedRoomId(e.target.value)}
+                      className={`min-h-11 w-full rounded-xl border bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)] ${
+                        errors.requestedRoomId ? "border-red-500" : "border-[var(--border)]"
+                      }`}
+                    >
+                      <option value="">Select a room</option>
+                      {(selectedFloor?.rooms ?? []).map((room) => (
+                        <option key={room.id} value={room.id} disabled={room.isFull}>
+                          Room {room.roomNumber} — {room.roomType === "AC" ? "AC" : "Non-AC"} •{" "}
+                          {formatInr(room.effectivePrice)}/mo{" "}
+                          {room.isFull ? "(Full)" : `(${room.vacantBeds} vacant)`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
               )}
               {errors.requestedRoomId && (
@@ -586,7 +579,12 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
         {/* STEP 2: Photos, ID Proof & Signature */}
         {step === 2 && (
           <div className="space-y-4">
-            <h2 className="text-lg font-semibold tracking-tight">Documents</h2>
+            <div className="space-y-0.5">
+              <h2 className="text-lg font-semibold tracking-tight">Documents</h2>
+              <p className="text-xs text-[var(--fg-muted)]">
+                Stored privately for owner verification. High-res photos auto-compress.
+              </p>
+            </div>
 
             <UploadSlotCard
               title="Recent Photo (Selfie)"

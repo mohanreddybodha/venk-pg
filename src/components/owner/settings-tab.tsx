@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import {
+  ChevronRight,
   Copy,
+  FileText,
   Loader2,
   LogOut,
   Moon,
+  Pencil,
   QrCode,
   RefreshCw,
   Save,
@@ -16,6 +19,7 @@ import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
 import { useTheme } from "@/components/theme-provider";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
 import type { OwnerSettings } from "./owner-types";
 
 interface SettingsTabProps {
@@ -36,50 +40,42 @@ export function SettingsTab({
   onSignOut,
 }: SettingsTabProps) {
   const { theme, toggleTheme } = useTheme();
-  const [pgName, setPgName] = useState(settings.pgName);
-  const [acPrice, setAcPrice] = useState(String(settings.acPricePerBed));
-  const [nonAcPrice, setNonAcPrice] = useState(String(settings.nonAcPricePerBed));
-  const [graceDays, setGraceDays] = useState(String(settings.overdueGraceDays));
-  const [terms, setTerms] = useState(settings.termsAndConditions);
+
+  // Bottom-up editor sheets
+  const [pgNameSheet, setPgNameSheet] = useState(false);
+  const [termsSheet, setTermsSheet] = useState(false);
+  const [graceSheet, setGraceSheet] = useState(false);
+
+  const [pgNameDraft, setPgNameDraft] = useState(settings.pgName);
+  const [termsDraft, setTermsDraft] = useState(settings.termsAndConditions);
+  const [graceDraft, setGraceDraft] = useState(String(settings.overdueGraceDays));
   const [saving, setSaving] = useState(false);
+
+  // Confirmations
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [regenLoading, setRegenLoading] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const acVal = Number(acPrice);
-    const nonAcVal = Number(nonAcPrice);
-    const graceVal = Number(graceDays);
-
-    if (pgName.trim().length < 2) {
-      toast.error("PG name must be at least 2 characters.");
-      return;
-    }
-    if (!Number.isInteger(acVal) || acVal < 0 || !Number.isInteger(nonAcVal) || nonAcVal < 0) {
-      toast.error("Enter valid whole-number rent prices.");
-      return;
-    }
-    if (!Number.isInteger(graceVal) || graceVal < 0 || graceVal > 30) {
-      toast.error("Overdue grace days must be between 0 and 30.");
-      return;
-    }
-
+  const savePartial = async (
+    payload: Partial<{
+      pgName: string;
+      termsAndConditions: string;
+      overdueGraceDays: number;
+    }>,
+    successMessage: string,
+    onDone: () => void,
+  ) => {
     setSaving(true);
     try {
       const res = await apiJson<{ settings: OwnerSettings }>("/api/owner/settings", {
         method: "PUT",
-        body: JSON.stringify({
-          pgName: pgName.trim(),
-          acPricePerBed: acVal,
-          nonAcPricePerBed: nonAcVal,
-          overdueGraceDays: graceVal,
-          termsAndConditions: terms,
-        }),
+        body: JSON.stringify(payload),
       });
       onSettingsUpdated(res.settings);
-      toast.success("Settings saved.");
+      toast.success(successMessage);
+      onDone();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save settings.");
+      toast.error(err instanceof Error ? err.message : "Could not save changes.");
     } finally {
       setSaving(false);
     }
@@ -94,7 +90,7 @@ export function SettingsTab({
       );
       onSettingsUpdated(res.settings);
       setConfirmRegen(false);
-      toast.success("Invite link regenerated. Old QR code is now inactive.");
+      toast.success("Invite link regenerated. Previous QR code is now inactive.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to regenerate link.");
     } finally {
@@ -129,103 +125,76 @@ export function SettingsTab({
 
   return (
     <div className="space-y-4 pb-6">
-      <form
-        onSubmit={handleSave}
-        className="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4"
-      >
-        <h2 className="text-sm font-semibold">PG Profile &amp; Defaults</h2>
-
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-[var(--fg-muted)]">PG Name</span>
-          <input
-            type="text"
-            value={pgName}
-            onChange={(e) => setPgName(e.target.value)}
-            maxLength={80}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
-          />
-        </label>
-
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">
-              AC Rent / Bed (₹)
-            </span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              value={acPrice}
-              onChange={(e) => setAcPrice(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">
-              Non-AC Rent / Bed (₹)
-            </span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={0}
-              value={nonAcPrice}
-              onChange={(e) => setNonAcPrice(e.target.value)}
-              className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
-            />
-          </label>
-        </div>
-
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-[var(--fg-muted)]">
-            Overdue Grace Period (days after joining-date anniversary)
-          </span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={30}
-            value={graceDays}
-            onChange={(e) => setGraceDays(e.target.value)}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]"
-          />
-        </label>
-
-        <label className="block space-y-1">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[var(--fg-muted)]">
-              Terms &amp; Conditions (v{settings.termsVersion})
-            </span>
-            <span className="text-xs text-[var(--fg-muted)]">{terms.length} chars</span>
+      {/* PG Profile & Rules (grouped rows opening bottom-up sheets) */}
+      <section className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)]">
+        <button
+          type="button"
+          onClick={() => {
+            setPgNameDraft(settings.pgName);
+            setPgNameSheet(true);
+          }}
+          className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-muted)]/60"
+        >
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-[var(--fg-muted)]">PG Name</p>
+            <p className="truncate text-[15px] font-semibold">{settings.pgName}</p>
           </div>
-          <textarea
-            rows={6}
-            value={terms}
-            onChange={(e) => setTerms(e.target.value)}
-            placeholder="Enter plain formatted PG rules shown to tenants in Step 3..."
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm leading-relaxed outline-none focus:border-[var(--accent)]"
-          />
-        </label>
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--fg-muted)]">
+            <Pencil className="h-4 w-4" />
+          </span>
+        </button>
 
         <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 disabled:opacity-60"
+          type="button"
+          onClick={() => {
+            setTermsDraft(settings.termsAndConditions);
+            setTermsSheet(true);
+          }}
+          className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-muted)]/60"
         >
-          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          Save Settings
+          <div className="flex min-w-0 items-center gap-3">
+            <FileText className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+            <div className="min-w-0">
+              <p className="text-[15px] font-semibold">Terms &amp; Conditions</p>
+              <p className="text-xs text-[var(--fg-muted)]">
+                Version {settings.termsVersion} • Shown on tenant form Step 3
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--fg-muted)]" />
         </button>
-      </form>
 
-      {/* Invite link & QR */}
+        <button
+          type="button"
+          onClick={() => {
+            setGraceDraft(String(settings.overdueGraceDays));
+            setGraceSheet(true);
+          }}
+          className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-muted)]/60"
+        >
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold">Overdue Grace Period</p>
+            <p className="text-xs tabular-nums text-[var(--fg-muted)]">
+              {settings.overdueGraceDays} days after monthly joining-date cycle
+            </p>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--fg-muted)]" />
+        </button>
+      </section>
+
+      {/* Invite Link & QR */}
       <section className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-sm font-semibold">Invite Link &amp; QR</h2>
+            <p className="text-xs text-[var(--fg-muted)]">
+              Share via WhatsApp or print for new tenants to scan.
+            </p>
           </div>
           <button
             type="button"
             onClick={onOpenQr}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--accent-fg)]"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-fg)] active:scale-95"
           >
             <QrCode className="h-4 w-4" />
             View QR
@@ -240,7 +209,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] py-2 text-xs font-medium hover:bg-[var(--surface-muted)]"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium hover:bg-[var(--surface-muted)]"
           >
             <Share2 className="h-3.5 w-3.5" />
             Share
@@ -248,7 +217,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] py-2 text-xs font-medium hover:bg-[var(--surface-muted)]"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium hover:bg-[var(--surface-muted)]"
           >
             <Copy className="h-3.5 w-3.5" />
             Copy
@@ -256,7 +225,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={() => setConfirmRegen(true)}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-500/40 py-2 text-xs font-medium text-red-500 hover:bg-red-500/10"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-red-500/40 text-xs font-medium text-red-500 hover:bg-red-500/10"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Reset
@@ -269,44 +238,177 @@ export function SettingsTab({
         <div>
           <h2 className="text-sm font-semibold">Appearance</h2>
           <p className="text-xs text-[var(--fg-muted)]">
-            {theme === "dark" ? "Dark" : "Light"}
+            {theme === "dark" ? "Dark mode" : "Light mode"}
           </p>
         </div>
         <button
           type="button"
           onClick={toggleTheme}
-          className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] px-3.5 py-2 text-xs font-semibold hover:bg-[var(--surface-muted)]"
+          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] px-3.5 text-xs font-semibold hover:bg-[var(--surface-muted)]"
         >
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          {theme === "dark" ? "Light Mode" : "Dark Mode"}
+          {theme === "dark" ? "Light" : "Dark"}
         </button>
       </section>
 
       {/* Account */}
-      <section className="flex items-center justify-between rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
+      <section className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4">
         <div className="min-w-0">
           <h2 className="text-sm font-semibold">Owner Account</h2>
           <p className="truncate text-xs text-[var(--fg-muted)]">{ownerEmail}</p>
         </div>
         <button
           type="button"
-          onClick={onSignOut}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 py-2 text-xs font-medium hover:bg-[var(--surface-muted)]"
+          onClick={() => setConfirmSignOut(true)}
+          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-muted)]"
         >
           <LogOut className="h-3.5 w-3.5" />
           Sign Out
         </button>
       </section>
 
+      {/* Edit PG Name Sheet */}
+      <BottomSheet
+        open={pgNameSheet}
+        title="Edit PG Name"
+        description="Shown in the top header and on the tenant application form."
+        onClose={() => setPgNameSheet(false)}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (pgNameDraft.trim().length < 2) {
+              toast.error("PG name must be at least 2 characters.");
+              return;
+            }
+            void savePartial(
+              { pgName: pgNameDraft.trim() },
+              "PG name updated.",
+              () => setPgNameSheet(false),
+            );
+          }}
+          className="space-y-4"
+        >
+          <input
+            type="text"
+            value={pgNameDraft}
+            onChange={(e) => setPgNameDraft(e.target.value)}
+            maxLength={80}
+            required
+            className="min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 text-sm outline-none focus-visible:border-[var(--accent)]"
+          />
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save PG Name
+          </button>
+        </form>
+      </BottomSheet>
+
+      {/* Edit Terms & Conditions Sheet */}
+      <BottomSheet
+        open={termsSheet}
+        title="Terms & Conditions"
+        description={`Plain formatted text shown to tenants in Step 3 (currently v${settings.termsVersion}).`}
+        onClose={() => setTermsSheet(false)}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void savePartial(
+              { termsAndConditions: termsDraft },
+              "Terms & Conditions updated.",
+              () => setTermsSheet(false),
+            );
+          }}
+          className="space-y-4"
+        >
+          <textarea
+            rows={10}
+            value={termsDraft}
+            onChange={(e) => setTermsDraft(e.target.value)}
+            placeholder="Enter PG rules shown to tenants..."
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 py-3 text-sm leading-relaxed outline-none focus-visible:border-[var(--accent)]"
+          />
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save Terms
+          </button>
+        </form>
+      </BottomSheet>
+
+      {/* Edit Grace Period Sheet */}
+      <BottomSheet
+        open={graceSheet}
+        title="Overdue Grace Period"
+        description="Days after a tenant's monthly joining-date cycle before Pending becomes Overdue."
+        onClose={() => setGraceSheet(false)}
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const val = Number(graceDraft);
+            if (!Number.isInteger(val) || val < 0 || val > 30) {
+              toast.error("Enter a whole number between 0 and 30.");
+              return;
+            }
+            void savePartial(
+              { overdueGraceDays: val },
+              "Grace period updated.",
+              () => setGraceSheet(false),
+            );
+          }}
+          className="space-y-4"
+        >
+          <input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={30}
+            value={graceDraft}
+            onChange={(e) => setGraceDraft(e.target.value)}
+            className="min-h-12 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3.5 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+          />
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save Grace Period
+          </button>
+        </form>
+      </BottomSheet>
+
       <ConfirmModal
         open={confirmRegen}
-        title="Regenerate invite link?"
-        description="Your current link and any printed QR codes will immediately stop working. Tenants will need the new QR code."
-        confirmLabel="Regenerate"
+        title="Reset invite link?"
+        description="Your current invite link and any printed QR codes will immediately stop working."
+        confirmLabel="Reset Link"
         danger
         loading={regenLoading}
         onConfirm={handleRegenerate}
         onClose={() => setConfirmRegen(false)}
+      />
+
+      <ConfirmModal
+        open={confirmSignOut}
+        title="Sign out?"
+        description="You will need to sign in again with your authorized Google email to access the dashboard."
+        confirmLabel="Sign Out"
+        danger
+        onConfirm={() => {
+          setConfirmSignOut(false);
+          onSignOut();
+        }}
+        onClose={() => setConfirmSignOut(false)}
       />
     </div>
   );

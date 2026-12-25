@@ -12,11 +12,11 @@ import {
   Snowflake,
   Trash2,
   Wind,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
 
 interface BedItem {
   id: string;
@@ -480,220 +480,178 @@ export function PropertyTab() {
       )}
 
       {/* Add Floor Bottom Sheet */}
-      {floorSheetOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="floor-sheet-title"
-        >
-          <form
-            onSubmit={handleSaveFloor}
-            className="w-full max-w-md space-y-4 rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5"
-          >
-            <div className="flex items-center justify-between">
-              <h2 id="floor-sheet-title" className="text-base font-semibold">
-                Add Floor
-              </h2>
-              <button
-                type="button"
-                onClick={() => setFloorSheetOpen(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-[var(--fg-muted)]">Number</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={50}
-                  value={floorNumber}
-                  onChange={(e) => setFloorNumber(e.target.value)}
-                  className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
-                  required
-                />
-              </label>
-              <label className="col-span-2 block space-y-1">
-                <span className="text-xs font-medium text-[var(--fg-muted)]">Label</span>
-                <input
-                  type="text"
-                  value={floorLabel}
-                  onChange={(e) => setFloorLabel(e.target.value)}
-                  maxLength={40}
-                  placeholder="Ground Floor / Floor 1"
-                  className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
-                  required
-                />
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              disabled={floorSaving}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
-            >
-              {floorSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Save Floor
-            </button>
-          </form>
-        </div>
-      )}
-
-      {/* Add / Edit Room Bottom Sheet */}
-      {roomSheetOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="room-sheet-title"
-        >
-          <form
-            onSubmit={handleSaveRoom}
-            className="w-full max-w-md space-y-4 rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5"
-          >
-            <div className="flex items-center justify-between">
-              <h2 id="room-sheet-title" className="text-base font-semibold">
-                {editingRoom ? `Edit Room ${editingRoom.roomNumber}` : "Add Room"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setRoomSheetOpen(false)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {!editingRoom && (
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[var(--fg-muted)]">Floor</span>
-                  <select
-                    value={roomFloorId}
-                    onChange={(e) => setRoomFloorId(e.target.value)}
-                    className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
-                  >
-                    {data?.floors.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block space-y-1">
-                  <span className="text-xs font-medium text-[var(--fg-muted)]">
-                    Room Number
-                  </span>
-                  <input
-                    type="text"
-                    value={roomNumber}
-                    onChange={(e) => setRoomNumber(e.target.value)}
-                    maxLength={20}
-                    placeholder="101"
-                    className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
-                    required
-                  />
-                </label>
-              </div>
-            )}
-
-            {/* Segmented AC / Non-AC Control */}
-            <div className="space-y-1">
-              <span className="text-xs font-medium text-[var(--fg-muted)]">Room Type</span>
-              <div className="grid grid-cols-2 rounded-xl bg-[var(--surface-muted)] p-1">
-                {(["AC", "NON_AC"] as const).map((t) => {
-                  const active = roomType === t;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setRoomType(t)}
-                      aria-pressed={active}
-                      className={`min-h-10 rounded-lg text-sm font-semibold transition ${
-                        active
-                          ? "bg-[var(--surface)] text-[var(--fg)] shadow-xs"
-                          : "text-[var(--fg-muted)]"
-                      }`}
-                    >
-                      {t === "AC" ? "AC" : "Non-AC"}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Bed Count Stepper */}
-            <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
-              <div>
-                <p className="text-sm font-medium">Beds in Room</p>
-                <p className="text-xs text-[var(--fg-muted)]">
-                  Default rent:{" "}
-                  <span className="tabular-nums">
-                    {formatInr(
-                      roomType === "AC"
-                        ? (data?.defaults.acPricePerBed ?? 8500)
-                        : (data?.defaults.nonAcPricePerBed ?? 6500),
-                    )}
-                    /mo
-                  </span>
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBedCount((c) => Math.max(1, c - 1))}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] active:scale-95"
-                  aria-label="Decrease beds"
-                >
-                  <Minus className="h-4 w-4" />
-                </button>
-                <span className="w-7 text-center text-base font-semibold tabular-nums">
-                  {bedCount}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setBedCount((c) => Math.min(12, c + 1))}
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] active:scale-95"
-                  aria-label="Increase beds"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-
+      <BottomSheet
+        open={floorSheetOpen}
+        title="Add Floor"
+        description="Configure a floor number and label before adding rooms."
+        onClose={() => setFloorSheetOpen(false)}
+      >
+        <form onSubmit={handleSaveFloor} className="space-y-4">
+          <div className="grid grid-cols-3 gap-3">
             <label className="block space-y-1">
-              <span className="text-xs font-medium text-[var(--fg-muted)]">
-                Custom Rent Override (₹/mo, optional)
-              </span>
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Number</span>
               <input
                 type="number"
                 inputMode="numeric"
                 min={0}
-                value={priceOverride}
-                onChange={(e) => setPriceOverride(e.target.value)}
-                placeholder="Leave blank to use Settings default"
+                max={50}
+                value={floorNumber}
+                onChange={(e) => setFloorNumber(e.target.value)}
                 className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+                required
               />
             </label>
+            <label className="col-span-2 block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Label</span>
+              <input
+                type="text"
+                value={floorLabel}
+                onChange={(e) => setFloorLabel(e.target.value)}
+                maxLength={40}
+                placeholder="Ground Floor / Floor 1"
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+                required
+              />
+            </label>
+          </div>
 
-            <button
-              type="submit"
-              disabled={roomSaving}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
-            >
-              {roomSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-              {editingRoom ? "Save Changes" : "Create Room"}
-            </button>
-          </form>
-        </div>
-      )}
+          <button
+            type="submit"
+            disabled={floorSaving}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
+          >
+            {floorSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+            Save Floor
+          </button>
+        </form>
+      </BottomSheet>
+
+      {/* Add / Edit Room Bottom Sheet */}
+      <BottomSheet
+        open={roomSheetOpen}
+        title={editingRoom ? `Edit Room ${editingRoom.roomNumber}` : "Add Room"}
+        description="Set AC/Non-AC type, bed count, and monthly rent per bed for this room."
+        onClose={() => setRoomSheetOpen(false)}
+      >
+        <form onSubmit={handleSaveRoom} className="space-y-4">
+          {!editingRoom && (
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-[var(--fg-muted)]">Floor</span>
+                <select
+                  value={roomFloorId}
+                  onChange={(e) => setRoomFloorId(e.target.value)}
+                  className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
+                >
+                  {data?.floors.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-[var(--fg-muted)]">
+                  Room Number
+                </span>
+                <input
+                  type="text"
+                  value={roomNumber}
+                  onChange={(e) => setRoomNumber(e.target.value)}
+                  maxLength={20}
+                  placeholder="101"
+                  className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+                  required
+                />
+              </label>
+            </div>
+          )}
+
+          {/* Segmented AC / Non-AC Control */}
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">Room Type</span>
+            <div className="grid grid-cols-2 rounded-xl bg-[var(--surface-muted)] p-1">
+              {(["AC", "NON_AC"] as const).map((t) => {
+                const active = roomType === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setRoomType(t)}
+                    aria-pressed={active}
+                    className={`min-h-10 rounded-lg text-sm font-semibold transition ${
+                      active
+                        ? "bg-[var(--surface)] text-[var(--fg)] shadow-xs"
+                        : "text-[var(--fg-muted)]"
+                    }`}
+                  >
+                    {t === "AC" ? "AC" : "Non-AC"}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Bed Count Stepper */}
+          <div className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2">
+            <div>
+              <p className="text-sm font-medium">Beds in Room</p>
+              <p className="text-xs text-[var(--fg-muted)]">
+                Sharing capacity for this room
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setBedCount((c) => Math.max(1, c - 1))}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] active:scale-95"
+                aria-label="Decrease beds"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <span className="w-7 text-center text-base font-semibold tabular-nums">
+                {bedCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setBedCount((c) => Math.min(12, c + 1))}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface)] active:scale-95"
+                aria-label="Increase beds"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-[var(--fg-muted)]">
+              Monthly Rent / Bed (₹)
+            </span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              value={priceOverride}
+              onChange={(e) => setPriceOverride(e.target.value)}
+              placeholder={`e.g., ${
+                roomType === "AC"
+                  ? (data?.defaults.acPricePerBed ?? 8500)
+                  : (data?.defaults.nonAcPricePerBed ?? 6500)
+              }`}
+              className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm tabular-nums outline-none focus-visible:border-[var(--accent)]"
+            />
+          </label>
+
+          <button
+            type="submit"
+            disabled={roomSaving}
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
+          >
+            {roomSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+            {editingRoom ? "Save Changes" : "Create Room"}
+          </button>
+        </form>
+      </BottomSheet>
 
       <ConfirmModal
         open={Boolean(deleteTarget)}

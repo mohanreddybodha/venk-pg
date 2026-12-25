@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   Loader2,
@@ -10,11 +10,11 @@ import {
   SlidersHorizontal,
   Trash2,
   Users,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
 import { ConfirmModal } from "@/components/confirm-modal";
+import { BottomSheet } from "@/components/bottom-sheet";
 
 type StayStatus = "REQUESTED" | "ACTIVE" | "CHECKED_OUT";
 type PaymentStatus = "PAID" | "PENDING" | "OVERDUE" | "PARTIAL";
@@ -113,23 +113,34 @@ export function TenantsTab({
 }: {
   onCountsChange: (counts: { requested: number; active: number; checkedOut: number }) => void;
 }) {
+  // Store callback in a ref so parent re-renders never trigger infinite fetch loops
+  const onCountsChangeRef = useRef(onCountsChange);
+  onCountsChangeRef.current = onCountsChange;
+
   const [status, setStatus] = useState<StayStatus>("REQUESTED");
   const [counts, setCounts] = useState({ requested: 0, active: 0, checkedOut: 0 });
   const [search, setSearch] = useState("");
-  const [showFilters, setShowFilters] = useState(false);
+
+  // Applied filters
   const [paymentFilter, setPaymentFilter] = useState("ALL");
   const [roomTypeFilter, setRoomTypeFilter] = useState("ALL");
   const [occupancyFilter, setOccupancyFilter] = useState("ALL");
 
+  // Filter BottomSheet draft state
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [draftPayment, setDraftPayment] = useState("ALL");
+  const [draftRoomType, setDraftRoomType] = useState("ALL");
+  const [draftOccupancy, setDraftOccupancy] = useState("ALL");
+
   const [tenants, setTenants] = useState<TenantListItem[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Profile drawer state
+  // Profile sheet state
   const [selectedProfile, setSelectedProfile] = useState<TenantDetail | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
-  // Accept & Assign Bed modal
+  // Accept & Assign Bed sheet
   const [acceptTarget, setAcceptTarget] = useState<{
     id: string;
     fullName: string;
@@ -149,6 +160,11 @@ export function TenantsTab({
   } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
+  const hasActiveFilter =
+    (status === "ACTIVE" && paymentFilter !== "ALL") ||
+    roomTypeFilter !== "ALL" ||
+    occupancyFilter !== "ALL";
+
   const loadTenants = useCallback(async () => {
     setLoading(true);
     try {
@@ -165,13 +181,13 @@ export function TenantsTab({
 
       setTenants(res.tenants);
       setCounts(res.counts);
-      onCountsChange(res.counts);
+      onCountsChangeRef.current(res.counts);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not load tenants.");
     } finally {
       setLoading(false);
     }
-  }, [status, search, paymentFilter, roomTypeFilter, occupancyFilter, onCountsChange]);
+  }, [status, search, paymentFilter, roomTypeFilter, occupancyFilter]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -179,6 +195,30 @@ export function TenantsTab({
     }, 180);
     return () => clearTimeout(timer);
   }, [loadTenants]);
+
+  const openFilterSheet = () => {
+    setDraftPayment(paymentFilter);
+    setDraftRoomType(roomTypeFilter);
+    setDraftOccupancy(occupancyFilter);
+    setFilterOpen(true);
+  };
+
+  const applyFilters = () => {
+    setPaymentFilter(draftPayment);
+    setRoomTypeFilter(draftRoomType);
+    setOccupancyFilter(draftOccupancy);
+    setFilterOpen(false);
+  };
+
+  const clearFilters = () => {
+    setDraftPayment("ALL");
+    setDraftRoomType("ALL");
+    setDraftOccupancy("ALL");
+    setPaymentFilter("ALL");
+    setRoomTypeFilter("ALL");
+    setOccupancyFilter("ALL");
+    setFilterOpen(false);
+  };
 
   const openProfile = async (stayId: string) => {
     setProfileLoading(true);
@@ -316,7 +356,7 @@ export function TenantsTab({
 
   return (
     <div className="space-y-3.5 pb-6">
-      {/* iOS-style Segmented Control */}
+      {/* Segmented Control */}
       <div
         role="tablist"
         aria-label="Tenant status"
@@ -352,7 +392,7 @@ export function TenantsTab({
         })}
       </div>
 
-      {/* Scoped Search + Filter Toggle */}
+      {/* Scoped Search + Filter Button (light green shade when filter applied) */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]" />
@@ -366,64 +406,19 @@ export function TenantsTab({
         </div>
         <button
           type="button"
-          onClick={() => setShowFilters((v) => !v)}
-          aria-pressed={showFilters}
-          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border transition ${
-            showFilters ||
-            paymentFilter !== "ALL" ||
-            roomTypeFilter !== "ALL" ||
-            occupancyFilter !== "ALL"
-              ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]"
-              : "border-[var(--border)] bg-[var(--surface)] text-[var(--fg-muted)]"
+          onClick={openFilterSheet}
+          aria-label="Filter tenants"
+          className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border transition active:scale-95 ${
+            hasActiveFilter
+              ? "border-emerald-500/40 bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+              : "border-[var(--border)] bg-[var(--surface)] text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
           }`}
-          aria-label="Toggle filters"
         >
           <SlidersHorizontal className="h-4 w-4" />
         </button>
       </div>
 
-      {/* Filter Chips */}
-      {showFilters && (
-        <div className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 text-xs">
-          {status === "ACTIVE" && (
-            <ChipRow
-              label="Payment"
-              value={paymentFilter}
-              onChange={setPaymentFilter}
-              options={[
-                { id: "ALL", label: "All" },
-                { id: "PAID", label: "Paid" },
-                { id: "PENDING", label: "Pending" },
-                { id: "OVERDUE", label: "Overdue" },
-                { id: "PARTIAL", label: "Partial" },
-              ]}
-            />
-          )}
-          <ChipRow
-            label="Room Type"
-            value={roomTypeFilter}
-            onChange={setRoomTypeFilter}
-            options={[
-              { id: "ALL", label: "All" },
-              { id: "AC", label: "AC" },
-              { id: "NON_AC", label: "Non-AC" },
-            ]}
-          />
-          <ChipRow
-            label="Occupancy"
-            value={occupancyFilter}
-            onChange={setOccupancyFilter}
-            options={[
-              { id: "ALL", label: "All" },
-              { id: "VACANT", label: "Vacant" },
-              { id: "OCCUPIED", label: "Occupied" },
-              { id: "FULL", label: "Full" },
-            ]}
-          />
-        </div>
-      )}
-
-      {/* List */}
+      {/* Tenant List */}
       {loading ? (
         <div className="space-y-2.5">
           <div className="h-20 animate-pulse rounded-2xl bg-[var(--surface)]" />
@@ -436,15 +431,15 @@ export function TenantsTab({
             {status === "REQUESTED"
               ? "No pending requests"
               : status === "ACTIVE"
-                ? "No active tenants match"
+                ? "No active tenants found"
                 : "No checked-out tenants"}
           </p>
           <p className="mt-1 text-xs text-[var(--fg-muted)]">
-            {search || paymentFilter !== "ALL" || roomTypeFilter !== "ALL" || occupancyFilter !== "ALL"
+            {search || hasActiveFilter
               ? "Try clearing your search or filters."
               : status === "REQUESTED"
-                ? "Share your QR code to receive new tenant applications."
-                : ""}
+                ? "Share your QR code from the top header to receive new applications."
+                : "Checked-out tenant records appear here for reference."}
           </p>
         </div>
       ) : (
@@ -452,7 +447,7 @@ export function TenantsTab({
           {tenants.map((t) => (
             <div
               key={t.id}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5 transition"
+              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
             >
               <button
                 type="button"
@@ -556,197 +551,236 @@ export function TenantsTab({
         </div>
       )}
 
-      {/* Profile Modal / Sheet */}
-      {(selectedProfile || profileLoading) && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-2xl">
-            {profileLoading && !selectedProfile ? (
-              <div className="flex justify-center py-10">
-                <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
-              </div>
-            ) : (
-              selectedProfile && (
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      {(() => {
-                        const photo = selectedProfile.documents.find(
-                          (d) => d.docKind === "PHOTO",
-                        )?.url;
-                        return photo ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={photo}
-                            alt={selectedProfile.fullName}
-                            className="h-14 w-14 rounded-full border border-[var(--border)] object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)]/15 text-base font-bold text-[var(--accent)]">
-                            {initialsOf(selectedProfile.fullName)}
-                          </div>
-                        );
-                      })()}
-                      <div>
-                        <h2 className="text-base font-bold">{selectedProfile.fullName}</h2>
-                        <p className="text-xs text-[var(--fg-muted)]">
-                          {selectedProfile.floorLabel} • Room {selectedProfile.roomNumber}
-                          {selectedProfile.bedLabel ? ` • ${selectedProfile.bedLabel}` : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedProfile(null)}
-                      className="rounded-lg p-1.5 text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
-                      aria-label="Close profile"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
+      {/* Filter Bottom Sheet */}
+      <BottomSheet
+        open={filterOpen}
+        title="Filter Tenants"
+        description="Filters apply only to the current tab."
+        onClose={() => setFilterOpen(false)}
+      >
+        <div className="space-y-4 text-xs">
+          {status === "ACTIVE" && (
+            <ChipRow
+              label="Payment Status"
+              value={draftPayment}
+              onChange={setDraftPayment}
+              options={[
+                { id: "ALL", label: "All" },
+                { id: "PAID", label: "Paid" },
+                { id: "PENDING", label: "Pending" },
+                { id: "OVERDUE", label: "Overdue" },
+                { id: "PARTIAL", label: "Partial" },
+              ]}
+            />
+          )}
+          <ChipRow
+            label="Room Type"
+            value={draftRoomType}
+            onChange={setDraftRoomType}
+            options={[
+              { id: "ALL", label: "All" },
+              { id: "AC", label: "AC" },
+              { id: "NON_AC", label: "Non-AC" },
+            ]}
+          />
+          <ChipRow
+            label="Room Occupancy"
+            value={draftOccupancy}
+            onChange={setDraftOccupancy}
+            options={[
+              { id: "ALL", label: "All" },
+              { id: "VACANT", label: "Vacant" },
+              { id: "OCCUPIED", label: "Occupied" },
+              { id: "FULL", label: "Full" },
+            ]}
+          />
 
-                  {/* Quick contact */}
-                  <div className="flex gap-2">
-                    <a
-                      href={`tel:${selectedProfile.mobileNumber}`}
-                      className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium"
-                    >
-                      <Phone className="h-3.5 w-3.5" />
-                      Call Tenant
-                    </a>
-                    <a
-                      href={`mailto:${selectedProfile.email}`}
-                      className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium"
-                    >
-                      <Mail className="h-3.5 w-3.5" />
-                      Email
-                    </a>
-                  </div>
-
-                  {/* Details */}
-                  <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-xs">
-                    <DetailRow label="Father's Name" value={selectedProfile.fatherName} />
-                    <DetailRow label="Mobile" value={selectedProfile.mobileNumber} mono />
-                    <DetailRow
-                      label="Emergency Contact"
-                      value={selectedProfile.emergencyContact}
-                      mono
-                    />
-                    <DetailRow label="Date of Birth" value={selectedProfile.dob} mono />
-                    <DetailRow label="Joining Date" value={selectedProfile.joiningDate} mono />
-                    {selectedProfile.monthlyRentSnapshot !== null && (
-                      <DetailRow
-                        label="Monthly Rent"
-                        value={`${formatInr(selectedProfile.monthlyRentSnapshot)}/mo`}
-                        mono
-                      />
-                    )}
-                    <DetailRow
-                      label="Working Location"
-                      value={selectedProfile.workingLocation}
-                    />
-                    <DetailRow label="Home Address" value={selectedProfile.homeAddress} />
-                    <DetailRow
-                      label="ID Proof"
-                      value={selectedProfile.idProofType.replace("_", " ")}
-                    />
-                    <DetailRow
-                      label="T&C Accepted"
-                      value={`v${selectedProfile.termsVersion} • ${new Date(
-                        selectedProfile.termsAcceptedAt,
-                      ).toLocaleDateString("en-IN")}`}
-                    />
-                  </div>
-
-                  {/* Private KYC Images */}
-                  <div className="grid grid-cols-2 gap-2">
-                    {selectedProfile.documents.map((doc) => (
-                      <button
-                        key={doc.docKind}
-                        type="button"
-                        onClick={() => doc.url && setLightboxUrl(doc.url)}
-                        className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] text-left"
-                      >
-                        {doc.url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={doc.url}
-                            alt={doc.docKind}
-                            className="h-28 w-full bg-white object-contain"
-                          />
-                        ) : (
-                          <div className="flex h-28 items-center justify-center text-xs text-[var(--fg-muted)]">
-                            Unavailable
-                          </div>
-                        )}
-                        <p className="px-2 py-1 text-center text-xs font-medium text-[var(--fg-muted)]">
-                          {doc.docKind.replace("_", " ")}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Actions */}
-                  {selectedProfile.status === "REQUESTED" && (
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setRejectTarget({
-                            id: selectedProfile.id,
-                            fullName: selectedProfile.fullName,
-                          })
-                        }
-                        className="min-h-11 rounded-xl border border-red-500/40 px-4 text-xs font-semibold text-red-500"
-                      >
-                        Reject
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void openAcceptModal({
-                            id: selectedProfile.id,
-                            fullName: selectedProfile.fullName,
-                            requestedRoomId: selectedProfile.requestedRoomId,
-                          })
-                        }
-                        className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
-                      >
-                        Accept &amp; Assign Bed
-                      </button>
-                    </div>
-                  )}
-
-                  {selectedProfile.status === "ACTIVE" && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCheckoutTarget({
-                          id: selectedProfile.id,
-                          fullName: selectedProfile.fullName,
-                          roomNumber: selectedProfile.roomNumber,
-                          bedLabel: selectedProfile.bedLabel,
-                        })
-                      }
-                      className="min-h-11 w-full rounded-xl bg-red-600 text-sm font-semibold text-white"
-                    >
-                      Check Out Tenant
-                    </button>
-                  )}
-                </div>
-              )
-            )}
+          <div className="flex gap-2 pt-2">
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="min-h-11 rounded-xl border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--surface-muted)]"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={applyFilters}
+              className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
+            >
+              Apply Filters
+            </button>
           </div>
         </div>
-      )}
+      </BottomSheet>
 
-      {/* Image Lightbox */}
+      {/* Tenant Profile Bottom Sheet */}
+      <BottomSheet
+        open={Boolean(selectedProfile || profileLoading)}
+        title={selectedProfile?.fullName ?? "Tenant Profile"}
+        description={
+          selectedProfile
+            ? `${selectedProfile.floorLabel} • Room ${selectedProfile.roomNumber}${
+                selectedProfile.bedLabel ? ` • ${selectedProfile.bedLabel}` : ""
+              }`
+            : undefined
+        }
+        onClose={() => setSelectedProfile(null)}
+      >
+        {profileLoading && !selectedProfile ? (
+          <div className="flex justify-center py-10">
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
+          </div>
+        ) : (
+          selectedProfile && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-3">
+                {(() => {
+                  const photo = selectedProfile.documents.find((d) => d.docKind === "PHOTO")?.url;
+                  return photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={photo}
+                      alt={selectedProfile.fullName}
+                      className="h-14 w-14 rounded-full border border-[var(--border)] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--accent)]/15 text-base font-bold text-[var(--accent)]">
+                      {initialsOf(selectedProfile.fullName)}
+                    </div>
+                  );
+                })()}
+                <div className="flex flex-1 gap-2">
+                  <a
+                    href={`tel:${selectedProfile.mobileNumber}`}
+                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium"
+                  >
+                    <Phone className="h-3.5 w-3.5" />
+                    Call
+                  </a>
+                  <a
+                    href={`mailto:${selectedProfile.email}`}
+                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium"
+                  >
+                    <Mail className="h-3.5 w-3.5" />
+                    Email
+                  </a>
+                </div>
+              </div>
+
+              <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3.5 text-xs">
+                <DetailRow label="Father's Name" value={selectedProfile.fatherName} />
+                <DetailRow label="Mobile" value={selectedProfile.mobileNumber} mono />
+                <DetailRow
+                  label="Emergency Contact"
+                  value={selectedProfile.emergencyContact}
+                  mono
+                />
+                <DetailRow label="Date of Birth" value={selectedProfile.dob} mono />
+                <DetailRow label="Joining Date" value={selectedProfile.joiningDate} mono />
+                {selectedProfile.monthlyRentSnapshot !== null && (
+                  <DetailRow
+                    label="Monthly Rent"
+                    value={`${formatInr(selectedProfile.monthlyRentSnapshot)}/mo`}
+                    mono
+                  />
+                )}
+                <DetailRow label="Working Location" value={selectedProfile.workingLocation} />
+                <DetailRow label="Home Address" value={selectedProfile.homeAddress} />
+                <DetailRow
+                  label="ID Proof"
+                  value={selectedProfile.idProofType.replace("_", " ")}
+                />
+                <DetailRow
+                  label="T&C Accepted"
+                  value={`v${selectedProfile.termsVersion} • ${new Date(
+                    selectedProfile.termsAcceptedAt,
+                  ).toLocaleDateString("en-IN")}`}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {selectedProfile.documents.map((doc) => (
+                  <button
+                    key={doc.docKind}
+                    type="button"
+                    onClick={() => doc.url && setLightboxUrl(doc.url)}
+                    className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] text-left"
+                  >
+                    {doc.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={doc.url}
+                        alt={doc.docKind}
+                        className="h-28 w-full bg-white object-contain"
+                      />
+                    ) : (
+                      <div className="flex h-28 items-center justify-center text-xs text-[var(--fg-muted)]">
+                        Unavailable
+                      </div>
+                    )}
+                    <p className="px-2 py-1 text-center text-xs font-medium text-[var(--fg-muted)]">
+                      {doc.docKind.replace("_", " ")}
+                    </p>
+                  </button>
+                ))}
+              </div>
+
+              {selectedProfile.status === "REQUESTED" && (
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setRejectTarget({
+                        id: selectedProfile.id,
+                        fullName: selectedProfile.fullName,
+                      })
+                    }
+                    className="min-h-11 rounded-xl border border-red-500/40 px-4 text-xs font-semibold text-red-500"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openAcceptModal({
+                        id: selectedProfile.id,
+                        fullName: selectedProfile.fullName,
+                        requestedRoomId: selectedProfile.requestedRoomId,
+                      })
+                    }
+                    className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+                  >
+                    Accept &amp; Assign Bed
+                  </button>
+                </div>
+              )}
+
+              {selectedProfile.status === "ACTIVE" && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCheckoutTarget({
+                      id: selectedProfile.id,
+                      fullName: selectedProfile.fullName,
+                      roomNumber: selectedProfile.roomNumber,
+                      bedLabel: selectedProfile.bedLabel,
+                    })
+                  }
+                  className="min-h-11 w-full rounded-xl bg-red-600 text-sm font-semibold text-white"
+                >
+                  Check Out Tenant
+                </button>
+              )}
+            </div>
+          )
+        )}
+      </BottomSheet>
+
+      {/* Lightbox */}
       {lightboxUrl && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-4"
+          className="animate-backdrop-in fixed inset-0 z-[60] flex items-center justify-center bg-black/92 p-4"
           onClick={() => setLightboxUrl(null)}
           role="dialog"
           aria-modal="true"
@@ -760,62 +794,59 @@ export function TenantsTab({
         </div>
       )}
 
-      {/* Accept & Assign Bed Modal */}
-      {acceptTarget && (
-        <div
-          className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center sm:p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-sm space-y-4 rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-2xl">
-            <h2 className="text-base font-semibold">
-              Assign Bed for {acceptTarget.fullName}
-            </h2>
-            {vacantBeds.length === 0 ? (
-              <p className="text-sm text-amber-600 dark:text-amber-400">
-                No vacant beds available right now. Check out a tenant or add a room first.
-              </p>
-            ) : (
-              <label className="block space-y-1">
-                <span className="text-xs font-medium text-[var(--fg-muted)]">
-                  Select Vacant Bed
-                </span>
-                <select
-                  value={chosenBedId}
-                  onChange={(e) => setChosenBedId(e.target.value)}
-                  className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
-                >
-                  {vacantBeds.map((opt) => (
-                    <option key={opt.bedId} value={opt.bedId}>
-                      {opt.floorLabel} • Room {opt.roomNumber} ({opt.bedLabel}) —{" "}
-                      {opt.roomType === "AC" ? "AC" : "Non-AC"}{" "}
-                      {formatInr(opt.effectivePrice)}/mo
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setAcceptTarget(null)}
-                className="min-h-11 rounded-xl border border-[var(--border)] px-4 text-sm font-medium"
+      {/* Accept & Assign Bed Bottom Sheet */}
+      <BottomSheet
+        open={Boolean(acceptTarget)}
+        title={`Assign Bed`}
+        description={
+          acceptTarget ? `Select a vacant bed for ${acceptTarget.fullName}.` : undefined
+        }
+        onClose={() => setAcceptTarget(null)}
+        maxWidthClass="max-w-sm"
+      >
+        <div className="space-y-4">
+          {vacantBeds.length === 0 ? (
+            <p className="text-sm text-amber-600 dark:text-amber-400">
+              No vacant beds available right now. Check out a tenant or add a room first.
+            </p>
+          ) : (
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-[var(--fg-muted)]">Vacant Bed</span>
+              <select
+                value={chosenBedId}
+                onChange={(e) => setChosenBedId(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmAccept}
-                disabled={acceptLoading || vacantBeds.length === 0}
-                className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
-              >
-                {acceptLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                Confirm Active
-              </button>
-            </div>
+                {vacantBeds.map((opt) => (
+                  <option key={opt.bedId} value={opt.bedId}>
+                    {opt.floorLabel} • Room {opt.roomNumber} ({opt.bedLabel}) —{" "}
+                    {opt.roomType === "AC" ? "AC" : "Non-AC"}{" "}
+                    {formatInr(opt.effectivePrice)}/mo
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setAcceptTarget(null)}
+              className="min-h-11 rounded-xl border border-[var(--border)] px-4 text-sm font-medium"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmAccept}
+              disabled={acceptLoading || vacantBeds.length === 0}
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+            >
+              {acceptLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+              Confirm Active
+            </button>
           </div>
         </div>
-      )}
+      </BottomSheet>
 
       <ConfirmModal
         open={Boolean(rejectTarget)}
@@ -867,7 +898,7 @@ function ChipRow({
               type="button"
               onClick={() => onChange(o.id)}
               aria-pressed={active}
-              className={`min-h-8 rounded-full px-3 font-medium transition ${
+              className={`min-h-9 rounded-full px-3.5 font-medium transition ${
                 active
                   ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                   : "bg-[var(--surface-muted)] text-[var(--fg-muted)]"

@@ -99,6 +99,23 @@ export function OwnerShell() {
     void loadBootstrap();
   }, [loadBootstrap]);
 
+  const handleCountsChange = useCallback(
+    (counts: { requested: number; active: number; checkedOut: number }) => {
+      setBootstrap((prev) => {
+        if (!prev) return prev;
+        if (
+          prev.counts.requested === counts.requested &&
+          prev.counts.active === counts.active &&
+          prev.counts.checkedOut === counts.checkedOut
+        ) {
+          return prev;
+        }
+        return { ...prev, counts };
+      });
+    },
+    [],
+  );
+
   const inviteUrl = useMemo(() => {
     if (!bootstrap?.settings.inviteToken) return "";
     const origin =
@@ -284,11 +301,7 @@ export function OwnerShell() {
       {/* Main Content */}
       <main className="flex-1 px-4 pt-4 pb-24">
         {activeTab === "tenants" && (
-          <TenantsTab
-            onCountsChange={(counts) =>
-              setBootstrap((prev) => (prev ? { ...prev, counts } : prev))
-            }
-          />
+          <TenantsTab onCountsChange={handleCountsChange} />
         )}
 
         {activeTab === "property" && <PropertyTab />}
