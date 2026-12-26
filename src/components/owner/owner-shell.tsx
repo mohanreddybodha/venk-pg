@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BedDouble,
-  Home,
   Loader2,
   LogOut,
   QrCode,
@@ -257,17 +256,23 @@ export function OwnerShell() {
     return (
       <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-6 py-12">
         <div className="w-full space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-xs">
-          <div className="flex justify-center">
-            <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-fg)]">
-              <Home className="h-6 w-6" aria-hidden="true" />
-            </div>
+          <div className="flex flex-col items-center gap-3 text-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/icon.svg"
+              alt="App emblem"
+              className="h-14 w-14 rounded-2xl shadow-sm"
+            />
+            <p className="text-xs text-[var(--fg-muted)]">
+              Sign in to manage tenants, rooms, and rent.
+            </p>
           </div>
 
           <button
             type="button"
             onClick={handleGoogleSignIn}
             disabled={signingIn}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-[var(--border)] bg-white px-4 text-sm font-medium text-neutral-900 shadow-xs transition hover:bg-neutral-50 active:scale-[0.98] disabled:opacity-60 dark:bg-neutral-100 dark:hover:bg-white"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-full border border-[var(--border)] bg-white px-4 text-sm font-medium text-neutral-900 shadow-xs transition hover:bg-neutral-50 active:scale-[0.98] disabled:opacity-60 dark:bg-neutral-100 dark:hover:bg-white"
           >
             {signingIn ? (
               <Loader2 className="h-4 w-4 animate-spin text-neutral-600" />

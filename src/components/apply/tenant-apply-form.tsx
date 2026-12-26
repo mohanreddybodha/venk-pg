@@ -17,6 +17,7 @@ import { apiJson, ClientApiError } from "@/lib/api-client";
 import { nameSchema, indianMobileSchema, isoDateSchema } from "@/lib/validation/schemas";
 import { ThemedSelect } from "@/components/themed-select";
 import { SlidingCapsule } from "@/components/sliding-capsule";
+import { clearDraftBlobs, getDraftBlob, saveDraftBlob } from "@/lib/draft-db";
 import { SignaturePad } from "./signature-pad";
 
 interface PublicRoom {
@@ -177,12 +178,30 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
         if (typeof d.termsAccepted === "boolean") setTermsAccepted(d.termsAccepted);
         if (d.uploads) {
           const restored: Partial<Record<DocKind, UploadedSlot>> = {};
-          for (const [k, meta] of Object.entries(d.uploads)) {
+          const entries = Object.entries(d.uploads);
+          for (const [k, meta] of entries) {
             if (meta?.storageKey) {
               restored[k as DocKind] = { ...meta, previewUrl: "" };
             }
           }
           setUploads(restored);
+          // Restore real image thumbnails asynchronously from IndexedDB
+          void (async () => {
+            const hydrated: Partial<Record<DocKind, UploadedSlot>> = {};
+            for (const [k, meta] of entries) {
+              if (!meta?.storageKey) continue;
+              const blob = await getDraftBlob(inviteToken, k);
+              if (blob) {
+                hydrated[k as DocKind] = {
+                  ...meta,
+                  previewUrl: URL.createObjectURL(blob),
+                };
+              }
+            }
+            if (Object.keys(hydrated).length > 0) {
+              setUploads((prev) => ({ ...prev, ...hydrated }));
+            }
+          })();
         }
         if (d.step && d.step !== "done") {
           setStep(d.step);
@@ -263,11 +282,11 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
     uploads,
   ]);
 
-  // Play the 3s PG name intro animation once form data is ready
+  // Choreographed intro: word-by-word reveal -> smooth travel into exact top header (never fades out!)
   useEffect(() => {
     if (!data || step === "done") return;
-    const dockTimer = setTimeout(() => setIntroPhase("dock"), 1600);
-    const doneTimer = setTimeout(() => setIntroPhase("done"), 2800);
+    const dockTimer = setTimeout(() => setIntroPhase("dock"), 1850);
+    const doneTimer = setTimeout(() => setIntroPhase("done"), 2950);
     return () => {
       clearTimeout(dockTimer);
       clearTimeout(doneTimer);
@@ -386,6 +405,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
       }
 
       const previewUrl = URL.createObjectURL(fileToUpload);
+      await saveDraftBlob(inviteToken, docKind, fileToUpload);
       setUploads((prev) => ({
         ...prev,
         [docKind]: {
@@ -491,6 +511,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
       } catch {
         // Ignore storage errors
       }
+      void clearDraftBlobs(inviteToken);
       setStep("done");
       toast.success("Application submitted!");
     } catch (err) {
@@ -552,33 +573,68 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg pb-10">
-      {/* Split-Screen Intro Animation: PG name glides smoothly into top curved header */}
+      {/* Choreographed PG Name Intro: word-by-word reveal -> glides smoothly into top-left header without disappearing */}
       {introPhase !== "done" && (
-        <div
-          aria-hidden="true"
-          className={`pointer-events-none fixed inset-0 z-50 flex flex-col items-center bg-[var(--bg)] transition-opacity duration-700 ease-out ${
-            introPhase === "dock" ? "opacity-0" : "opacity-100"
-          }`}
-        >
+        <>
           <div
-            className={`px-6 text-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              introPhase === "dock"
-                ? "mt-3.5 scale-75 opacity-0"
-                : "mt-[42dvh] scale-100 opacity-100"
+            aria-hidden="true"
+            className={`pointer-events-none fixed inset-0 z-40 bg-[var(--bg)] transition-opacity duration-700 ease-out ${
+              introPhase === "dock" ? "opacity-0" : "opacity-100"
             }`}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed z-50 transition-all duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={
+              introPhase === "dock"
+                ? {
+                    top: "14px",
+                    left: "max(20px, calc(50% - 236px))",
+                    transform: "translate(0%, 0%) scale(1)",
+                    maxWidth: "calc(100vw - 130px)",
+                  }
+                : {
+                    top: "46dvh",
+                    left: "50%",
+                    transform: "translate(-50%, -50%) scale(1.45)",
+                    maxWidth: "82vw",
+                  }
+            }
           >
-            <p className="text-2xl font-bold tracking-tight text-[var(--fg)] sm:text-3xl">
-              {data.pgName}
+            <p
+              className={`font-semibold tracking-tight text-[var(--fg)] transition-all duration-700 ${
+                introPhase === "dock"
+                  ? "truncate text-left text-base"
+                  : "text-center text-base leading-tight"
+              }`}
+            >
+              {data.pgName
+                .split(/\s+/)
+                .filter(Boolean)
+                .map((word, idx) => (
+                  <span
+                    key={`${word}-${idx}`}
+                    className="animate-word-reveal mr-[0.28em] last:mr-0"
+                    style={{ animationDelay: `${idx * 140}ms` }}
+                  >
+                    {word}
+                  </span>
+                ))}
             </p>
-            <div className="mx-auto mt-3 h-1 w-14 rounded-full bg-[var(--accent)]" />
           </div>
-        </div>
+        </>
       )}
 
       {/* Curved Top Header matching Owner Shell */}
       <header className="sticky top-0 z-30 rounded-b-[28px] border-b border-[var(--border)] bg-[var(--surface)]/95 px-5 py-3.5 shadow-xs backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="truncate text-base font-semibold tracking-tight">{data.pgName}</h1>
+          <h1
+            className={`truncate text-base font-semibold tracking-tight transition-opacity duration-200 ${
+              introPhase === "done" ? "opacity-100" : "opacity-0"
+            }`}
+          >
+            {data.pgName}
+          </h1>
           <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--fg-muted)]">
             {step === "preview" ? "Preview" : `Step ${progressIndex} of 3`}
           </span>
