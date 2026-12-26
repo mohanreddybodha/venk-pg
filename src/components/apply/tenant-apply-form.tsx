@@ -99,6 +99,13 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
     pgName: string;
   } | null>(null);
 
+  // Draft persistence key scoped per invite link (survives refresh & browser close)
+  const draftKey = `venk_pg_draft_${inviteToken}`;
+  const [draftHydrated, setDraftHydrated] = useState(false);
+
+  // Smooth intro animation: PG name centered -> glides into top header (~3s)
+  const [introPhase, setIntroPhase] = useState<"hold" | "dock" | "done">("hold");
+
   const loadForm = useCallback(async () => {
     setLoading(true);
     try {
@@ -122,6 +129,150 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
   useEffect(() => {
     void loadForm();
   }, [loadForm]);
+
+  // Restore saved draft from localStorage on mount
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(draftKey);
+      if (raw) {
+        const d = JSON.parse(raw) as {
+          step?: Step;
+          fullName?: string;
+          fatherName?: string;
+          mobileNumber?: string;
+          email?: string;
+          emergencyContact?: string;
+          joiningDate?: string;
+          dob?: string;
+          workingLocation?: string;
+          homeAddress?: string;
+          requestedFloorId?: string;
+          requestedRoomId?: string;
+          idProofType?: IdProofType;
+          termsAccepted?: boolean;
+          uploads?: Partial<
+            Record<
+              DocKind,
+              {
+                docKind: DocKind;
+                storageKey: string;
+                mimeType: "image/jpeg" | "image/png";
+                sizeBytes: number;
+              }
+            >
+          >;
+        };
+        if (d.fullName) setFullName(d.fullName);
+        if (d.fatherName) setFatherName(d.fatherName);
+        if (d.mobileNumber) setMobileNumber(d.mobileNumber);
+        if (d.email) setEmail(d.email);
+        if (d.emergencyContact) setEmergencyContact(d.emergencyContact);
+        if (d.joiningDate) setJoiningDate(d.joiningDate);
+        if (d.dob) setDob(d.dob);
+        if (d.workingLocation) setWorkingLocation(d.workingLocation);
+        if (d.homeAddress) setHomeAddress(d.homeAddress);
+        if (d.requestedFloorId) setRequestedFloorId(d.requestedFloorId);
+        if (d.requestedRoomId) setRequestedRoomId(d.requestedRoomId);
+        if (d.idProofType) setIdProofType(d.idProofType);
+        if (typeof d.termsAccepted === "boolean") setTermsAccepted(d.termsAccepted);
+        if (d.uploads) {
+          const restored: Partial<Record<DocKind, UploadedSlot>> = {};
+          for (const [k, meta] of Object.entries(d.uploads)) {
+            if (meta?.storageKey) {
+              restored[k as DocKind] = { ...meta, previewUrl: "" };
+            }
+          }
+          setUploads(restored);
+        }
+        if (d.step && d.step !== "done") {
+          setStep(d.step);
+        }
+      }
+    } catch {
+      // Ignore corrupt draft data
+    } finally {
+      setDraftHydrated(true);
+    }
+  }, [draftKey]);
+
+  // Persist draft automatically whenever user edits any field, step, or uploads
+  useEffect(() => {
+    if (!draftHydrated || step === "done") return;
+    try {
+      const uploadMeta: Partial<
+        Record<
+          DocKind,
+          {
+            docKind: DocKind;
+            storageKey: string;
+            mimeType: "image/jpeg" | "image/png";
+            sizeBytes: number;
+          }
+        >
+      > = {};
+      for (const [k, slot] of Object.entries(uploads)) {
+        if (slot?.storageKey) {
+          uploadMeta[k as DocKind] = {
+            docKind: slot.docKind,
+            storageKey: slot.storageKey,
+            mimeType: slot.mimeType,
+            sizeBytes: slot.sizeBytes,
+          };
+        }
+      }
+      window.localStorage.setItem(
+        draftKey,
+        JSON.stringify({
+          step,
+          fullName,
+          fatherName,
+          mobileNumber,
+          email,
+          emergencyContact,
+          joiningDate,
+          dob,
+          workingLocation,
+          homeAddress,
+          requestedFloorId,
+          requestedRoomId,
+          idProofType,
+          termsAccepted,
+          uploads: uploadMeta,
+        }),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    draftHydrated,
+    draftKey,
+    step,
+    fullName,
+    fatherName,
+    mobileNumber,
+    email,
+    emergencyContact,
+    joiningDate,
+    dob,
+    workingLocation,
+    homeAddress,
+    requestedFloorId,
+    requestedRoomId,
+    idProofType,
+    termsAccepted,
+    uploads,
+  ]);
+
+  // Play the 3s PG name intro animation once form data is ready
+  useEffect(() => {
+    if (!data || step === "done") return;
+    const dockTimer = setTimeout(() => setIntroPhase("dock"), 1600);
+    const doneTimer = setTimeout(() => setIntroPhase("done"), 2800);
+    return () => {
+      clearTimeout(dockTimer);
+      clearTimeout(doneTimer);
+    };
+  }, [data, step]);
 
   const selectedFloor = useMemo(() => {
     if (!data) return null;
@@ -335,6 +486,11 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
         roomNumber: res.roomNumber,
         pgName: res.pgName,
       });
+      try {
+        window.localStorage.removeItem(draftKey);
+      } catch {
+        // Ignore storage errors
+      }
       setStep("done");
       toast.success("Application submitted!");
     } catch (err) {
@@ -396,6 +552,29 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg pb-10">
+      {/* Split-Screen Intro Animation: PG name glides smoothly into top curved header */}
+      {introPhase !== "done" && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none fixed inset-0 z-50 flex flex-col items-center bg-[var(--bg)] transition-opacity duration-700 ease-out ${
+            introPhase === "dock" ? "opacity-0" : "opacity-100"
+          }`}
+        >
+          <div
+            className={`px-6 text-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              introPhase === "dock"
+                ? "mt-3.5 scale-75 opacity-0"
+                : "mt-[42dvh] scale-100 opacity-100"
+            }`}
+          >
+            <p className="text-2xl font-bold tracking-tight text-[var(--fg)] sm:text-3xl">
+              {data.pgName}
+            </p>
+            <div className="mx-auto mt-3 h-1 w-14 rounded-full bg-[var(--accent)]" />
+          </div>
+        </div>
+      )}
+
       {/* Curved Top Header matching Owner Shell */}
       <header className="sticky top-0 z-30 rounded-b-[28px] border-b border-[var(--border)] bg-[var(--surface)]/95 px-5 py-3.5 shadow-xs backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
@@ -687,13 +866,15 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
 
               {uploads.SIGNATURE && (
                 <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-400">
-                  <span>Signature uploaded</span>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={uploads.SIGNATURE.previewUrl}
-                    alt="Uploaded signature preview"
-                    className="h-8 rounded border bg-white object-contain px-1"
-                  />
+                  <span>Signature saved</span>
+                  {uploads.SIGNATURE.previewUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={uploads.SIGNATURE.previewUrl}
+                      alt="Uploaded signature preview"
+                      className="h-8 rounded border bg-white object-contain px-1"
+                    />
+                  )}
                 </div>
               )}
             </section>
@@ -801,12 +982,18 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                       key={kind}
                       className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={slot.previewUrl}
-                        alt={kind}
-                        className="h-28 w-full bg-white object-contain"
-                      />
+                      {slot.previewUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={slot.previewUrl}
+                          alt={kind}
+                          className="h-28 w-full bg-white object-contain"
+                        />
+                      ) : (
+                        <div className="flex h-28 items-center justify-center bg-[var(--surface-muted)] text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                          Uploaded ✓
+                        </div>
+                      )}
                       <p className="px-2 py-1.5 text-center text-xs font-medium text-[var(--fg-muted)]">
                         {kind.replace("_", " ")}
                       </p>
@@ -970,12 +1157,18 @@ function UploadSlotCard({
       </div>
       {slot && (
         <div className="mt-2.5 flex items-center gap-3 rounded-lg bg-[var(--surface-muted)] p-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={slot.previewUrl}
-            alt={title}
-            className="h-12 w-12 rounded-md bg-white object-cover"
-          />
+          {slot.previewUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={slot.previewUrl}
+              alt={title}
+              className="h-12 w-12 rounded-md bg-white object-cover"
+            />
+          ) : (
+            <div className="flex h-12 w-12 items-center justify-center rounded-md bg-emerald-500/15 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+              ✓
+            </div>
+          )}
           <div className="min-w-0 text-xs">
             <p className="font-medium text-emerald-600 dark:text-emerald-400">Uploaded</p>
             <p className="text-[var(--fg-muted)]">Ready to submit</p>

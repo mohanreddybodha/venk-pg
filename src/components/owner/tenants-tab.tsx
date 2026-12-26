@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import imageCompression from "browser-image-compression";
 import {
   Check,
   Loader2,
@@ -177,6 +178,111 @@ export function TenantsTab({
   const [selectedProfile, setSelectedProfile] = useState<TenantDetail | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [replacingDocKind, setReplacingDocKind] = useState<
+    "PHOTO" | "ID_FRONT" | "ID_BACK" | "SIGNATURE" | null
+  >(null);
+
+  const handleReplaceDocument = async (
+    docKind: "PHOTO" | "ID_FRONT" | "ID_BACK" | "SIGNATURE",
+    rawFile: File,
+  ) => {
+    if (!selectedProfile) return;
+    if (!["image/jpeg", "image/png"].includes(rawFile.type)) {
+      toast.error("Only JPG and PNG images are allowed.");
+      return;
+    }
+    if (rawFile.size > 15 * 1024 * 1024) {
+      toast.error("Image is too large (max 15 MB).");
+      return;
+    }
+
+    setReplacingDocKind(docKind);
+    try {
+      const keepPng = docKind === "SIGNATURE" && rawFile.type === "image/png";
+      const fileToUpload = keepPng
+        ? rawFile
+        : await imageCompression(rawFile, {
+            maxSizeMB: 0.9,
+            maxWidthOrHeight: 1600,
+            useWebWorker: true,
+            fileType: "image/jpeg",
+            initialQuality: 0.82,
+          });
+      const mimeType: "image/jpeg" | "image/png" =
+        fileToUpload.type === "image/png" ? "image/png" : "image/jpeg";
+
+      const { storageKey, uploadUrl } = await apiJson<{
+        storageKey: string;
+        uploadUrl: string;
+      }>(`/api/owner/tenants/${selectedProfile.id}/documents/presign`, {
+        method: "POST",
+        body: JSON.stringify({
+          docKind,
+          mimeType,
+          sizeBytes: fileToUpload.size,
+        }),
+      });
+
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": mimeType },
+        body: fileToUpload,
+      });
+      if (!putRes.ok) {
+        throw new Error("Image upload failed. Please try again.");
+      }
+
+      const { document } = await apiJson<{
+        document: {
+          docKind: "PHOTO" | "ID_FRONT" | "ID_BACK" | "SIGNATURE";
+          mimeType: string;
+          sizeBytes: number;
+          url: string;
+        };
+      }>(`/api/owner/tenants/${selectedProfile.id}/documents`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          docKind,
+          storageKey,
+          mimeType,
+          sizeBytes: fileToUpload.size,
+        }),
+      });
+
+      const localPreview = URL.createObjectURL(fileToUpload);
+      setSelectedProfile((prev) => {
+        if (!prev) return prev;
+        const exists = prev.documents.some((d) => d.docKind === docKind);
+        const nextDocs = exists
+          ? prev.documents.map((d) =>
+              d.docKind === docKind ? { ...document, url: localPreview } : d,
+            )
+          : [...prev.documents, { ...document, url: localPreview }];
+        return { ...prev, documents: nextDocs };
+      });
+
+      if (docKind === "PHOTO") {
+        setProfileHeaderFallback((prev) =>
+          prev ? { ...prev, avatarUrl: localPreview } : prev,
+        );
+        updateCurrentList(
+          (prev) =>
+            prev.map((item) =>
+              item.id === selectedProfile.id
+                ? { ...item, avatarUrl: localPreview }
+                : item,
+            ),
+          selectedProfile.status,
+        );
+      }
+
+      toast.success("Image updated.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update image.");
+    } finally {
+      setReplacingDocKind(null);
+    }
+  };
 
   // Accept & Assign Bed sheet
   const [acceptTarget, setAcceptTarget] = useState<{
@@ -913,31 +1019,65 @@ export function TenantsTab({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                {selectedProfile.documents.map((doc) => (
-                  <button
-                    key={doc.docKind}
-                    type="button"
-                    onClick={() => doc.url && setLightboxUrl(doc.url)}
-                    className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)] text-left"
-                  >
-                    {doc.url ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={doc.url}
-                        alt={doc.docKind}
-                        className="h-28 w-full bg-white object-contain"
-                      />
-                    ) : (
-                      <div className="flex h-28 items-center justify-center text-xs text-[var(--fg-muted)]">
-                        Unavailable
+              <div className="grid grid-cols-2 gap-2.5">
+                {selectedProfile.documents.map((doc) => {
+                  const isReplacing = replacingDocKind === doc.docKind;
+                  return (
+                    <div
+                      key={doc.docKind}
+                      className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)]"
+                    >
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => doc.url && setLightboxUrl(doc.url)}
+                          className="block w-full"
+                          aria-label={`View ${doc.docKind.replace("_", " ")}`}
+                        >
+                          {doc.url ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={doc.url}
+                              alt={doc.docKind}
+                              className="h-28 w-full bg-white object-contain"
+                            />
+                          ) : (
+                            <div className="flex h-28 items-center justify-center text-xs text-[var(--fg-muted)]">
+                              Unavailable
+                            </div>
+                          )}
+                        </button>
+
+                        {/* Pencil button at bottom-right to replace image from gallery/camera */}
+                        <label
+                          className="absolute right-1.5 bottom-1.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--fg)] shadow-sm backdrop-blur-xs transition active:scale-90"
+                          title={`Change ${doc.docKind.replace("_", " ")}`}
+                          aria-label={`Change ${doc.docKind.replace("_", " ")}`}
+                        >
+                          {isReplacing ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
+                          ) : (
+                            <Pencil className="h-3.5 w-3.5" />
+                          )}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png"
+                            disabled={isReplacing}
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) void handleReplaceDocument(doc.docKind, file);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
                       </div>
-                    )}
-                    <p className="px-2 py-1 text-center text-xs font-medium text-[var(--fg-muted)]">
-                      {doc.docKind.replace("_", " ")}
-                    </p>
-                  </button>
-                ))}
+                      <p className="px-2 py-1.5 text-center text-xs font-medium text-[var(--fg-muted)]">
+                        {doc.docKind.replace("_", " ")}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
 
               {selectedProfile.status === "REQUESTED" && (

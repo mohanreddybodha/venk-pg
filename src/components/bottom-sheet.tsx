@@ -49,7 +49,7 @@ export function BottomSheet({
       }}
     >
       <div
-        className={`animate-sheet-up max-h-[90dvh] w-full ${maxWidthClass} overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5`}
+        className={`animate-sheet-up max-h-[100dvh] w-full ${maxWidthClass} overflow-y-auto rounded-t-3xl border border-[var(--border)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[90dvh] sm:rounded-2xl sm:pb-5`}
       >
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border)] sm:hidden" />
         <div className="mb-4 flex items-center justify-between gap-3">
