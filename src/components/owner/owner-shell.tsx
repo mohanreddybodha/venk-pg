@@ -390,12 +390,23 @@ export function OwnerShell() {
         </div>
       </main>
 
-      {/* Crisp Bottom Navigation (Apple HIG / Material 3 proportions) */}
+      {/* Crisp Bottom Navigation with smoothly sliding active capsule */}
       <nav
         aria-label="Owner Navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--border)] bg-[var(--surface)]/92 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
       >
-        <div className="mx-auto grid max-w-lg grid-cols-3">
+        <div className="relative mx-auto grid max-w-lg grid-cols-3">
+          {/* Smoothly sliding green capsule indicator */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-2 left-0 flex w-1/3 justify-center transition-transform duration-250 ease-out"
+            style={{
+              transform: `translateX(${TAB_ORDER.indexOf(activeTab) * 100}%)`,
+            }}
+          >
+            <span className="h-7 w-12 rounded-full bg-[var(--accent)]/18" />
+          </div>
+
           {(
             [
               { id: "tenants", label: "Tenants", icon: Users },
@@ -410,19 +421,17 @@ export function OwnerShell() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className="flex min-h-14 flex-col items-center justify-center gap-1 transition active:scale-95"
+                className="relative z-10 flex min-h-14 flex-col items-center justify-center gap-1 transition active:scale-95"
               >
                 <span
-                  className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors ${
-                    active
-                      ? "bg-[var(--accent)]/15 text-[var(--accent)]"
-                      : "text-[var(--fg-muted)]"
+                  className={`inline-flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
+                    active ? "text-[var(--accent)]" : "text-[var(--fg-muted)]"
                   }`}
                 >
                   <Icon className="h-[19px] w-[19px]" aria-hidden="true" />
                 </span>
                 <span
-                  className={`text-[11px] leading-none ${
+                  className={`text-[11px] leading-none transition-colors duration-200 ${
                     active ? "font-semibold text-[var(--fg)]" : "font-medium text-[var(--fg-muted)]"
                   }`}
                 >

@@ -569,9 +569,10 @@ export function TenantsTab({
           }
         }
       }
-      setVacantBeds(options);
-      const preferred = options.find((o) => o.roomId === target.requestedRoomId);
-      setChosenBedId(preferred?.bedId ?? options[0]?.bedId ?? "");
+      const requestedRoomBeds = options.filter((o) => o.roomId === target.requestedRoomId);
+      const listToShow = requestedRoomBeds.length > 0 ? requestedRoomBeds : options;
+      setVacantBeds(listToShow);
+      setChosenBedId(listToShow[0]?.bedId ?? "");
     } catch {
       toast.error("Could not load vacant beds.");
       setAcceptTarget(null);
@@ -843,8 +844,10 @@ export function TenantsTab({
                         )}
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-white px-1.5 py-0.5 text-[11px] font-semibold ${
-                          t.roomType === "AC" ? "text-sky-600" : "text-slate-700"
+                        className={`inline-flex items-center gap-1 rounded-full border bg-transparent px-1.5 py-0.5 text-[11px] font-semibold ${
+                          t.roomType === "AC"
+                            ? "border-sky-500/45 text-sky-500 dark:text-sky-400"
+                            : "border-[var(--border)] text-[var(--fg-muted)]"
                         }`}
                       >
                         {t.roomType === "AC" ? (
@@ -858,12 +861,12 @@ export function TenantsTab({
                   </div>
                 </button>
 
-                {/* Right end: Direct Call Icon (crisp white surface) + Elapsed Time / Joined Date */}
+                {/* Right end: Direct Call Icon (transparent bordered capsule) + Elapsed Time / Joined Date */}
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <a
                     href={`tel:${t.mobileNumber}`}
                     aria-label={`Call ${t.fullName}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-emerald-600 shadow-xs transition active:scale-95"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/45 bg-transparent text-emerald-500 transition active:scale-95"
                   >
                     <SolidPhoneIcon className="h-4 w-4" />
                   </a>
@@ -1243,12 +1246,12 @@ export function TenantsTab({
         </div>
       )}
 
-      {/* Accept & Assign Bed — Single clean sheet with inline selectable beds (no nested dropdown overlap) */}
+      {/* Accept & Assign Bed — shows beds in the tenant's selected room with icons (no dots) */}
       <BottomSheet
         open={Boolean(acceptTarget)}
         title="Assign Bed"
         description={
-          acceptTarget ? `Select a vacant bed for ${acceptTarget.fullName}.` : undefined
+          acceptTarget ? `Available beds in requested room for ${acceptTarget.fullName}.` : undefined
         }
         onClose={() => setAcceptTarget(null)}
         maxWidthClass="max-w-md"
@@ -1271,17 +1274,42 @@ export function TenantsTab({
                       selected ? "bg-[var(--accent)]/12" : "hover:bg-[var(--surface-muted)]"
                     }`}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold tabular-nums">
-                        Room {opt.roomNumber} • {opt.bedLabel}
-                      </p>
-                      <p className="truncate text-xs tabular-nums text-[var(--fg-muted)]">
-                        {opt.floorLabel} • {opt.roomType === "AC" ? "AC" : "Non-AC"} •{" "}
-                        {formatInr(opt.effectivePrice)}/mo
-                      </p>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-2 text-sm font-semibold tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <DoorOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
+                          Room {opt.roomNumber}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <BedDouble className="h-3.5 w-3.5 text-[var(--accent)]" />
+                          {opt.bedLabel}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--fg-muted)]">
+                        <span>{opt.floorLabel}</span>
+                        <span
+                          className={`inline-flex items-center gap-1 font-medium ${
+                            opt.roomType === "AC"
+                              ? "text-sky-500 dark:text-sky-400"
+                              : "text-[var(--fg-muted)]"
+                          }`}
+                        >
+                          {opt.roomType === "AC" ? (
+                            <Snowflake className="h-3 w-3" />
+                          ) : (
+                            <Wind className="h-3 w-3" />
+                          )}
+                          {opt.roomType === "AC" ? "AC" : "Non-AC"}
+                        </span>
+                        <span className="tabular-nums font-medium text-[var(--fg)]">
+                          {formatInr(opt.effectivePrice)}/mo
+                        </span>
+                      </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-xs font-semibold text-emerald-500">Open</span>
+                      <span className="rounded-full border border-emerald-500/45 px-2 py-0.5 text-[11px] font-semibold text-emerald-500">
+                        Open
+                      </span>
                       {selected && <Check className="h-4 w-4 text-[var(--accent)]" />}
                     </div>
                   </button>

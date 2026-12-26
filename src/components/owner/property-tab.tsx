@@ -5,6 +5,7 @@ import {
   BedDouble,
   ChevronDown,
   ChevronRight,
+  DoorOpen,
   Loader2,
   Minus,
   Pencil,
@@ -483,7 +484,8 @@ export function PropertyTab() {
                         >
                           <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[15px] font-semibold tabular-nums">
+                              <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold tabular-nums">
+                                <DoorOpen className="h-4 w-4 shrink-0 text-[var(--accent)]" />
                                 Room {room.roomNumber}
                               </span>
                               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-medium text-[var(--fg-muted)]">
@@ -547,7 +549,8 @@ export function PropertyTab() {
                                     );
                                   });
                                 })()}
-                                <span className="ml-1 tabular-nums">
+                                <span className="ml-1 inline-flex items-center gap-1 tabular-nums">
+                                  <BedDouble className="h-3.5 w-3.5 text-[var(--accent)]" />
                                   {room.occupiedBeds}/{room.totalBeds}
                                 </span>
                               </div>
