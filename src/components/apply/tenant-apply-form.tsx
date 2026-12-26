@@ -113,6 +113,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
 
   // Smooth intro animation played EXACTLY ONCE on initial open (never re-runs or blinks)
   const [introPhase, setIntroPhase] = useState<"hold" | "dock" | "done">("hold");
+  const [bannerReady, setBannerReady] = useState(false);
   const introPlayedRef = useRef(false);
   // Anti-bot: hidden honeypot field + form-open timestamp
   const [website, setWebsite] = useState("");
@@ -293,9 +294,13 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
     uploads,
   ]);
 
-  // Choreographed intro: runs ONCE on initial load -> glides to top header and locks permanently
+  // Choreographed intro: waits for banner image decode (with 3.5s safety fallback) before gliding to header
   useEffect(() => {
     if (!data || introPlayedRef.current) return;
+    if (data.bannerUrl && !bannerReady) {
+      const fallbackTimer = setTimeout(() => setBannerReady(true), 3500);
+      return () => clearTimeout(fallbackTimer);
+    }
     introPlayedRef.current = true;
     const dockTimer = setTimeout(() => setIntroPhase("dock"), 1650);
     const doneTimer = setTimeout(() => setIntroPhase("done"), 2700);
@@ -303,7 +308,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
       clearTimeout(dockTimer);
       clearTimeout(doneTimer);
     };
-  }, [data]);
+  }, [data, bannerReady]);
 
   const selectedFloor = useMemo(() => {
     if (!data) return null;
@@ -615,6 +620,11 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
               <img
                 src={data.bannerUrl}
                 alt=""
+                loading="eager"
+                fetchPriority="high"
+                decoding="sync"
+                onLoad={() => setBannerReady(true)}
+                onError={() => setBannerReady(true)}
                 className="max-h-[24dvh] max-w-[74vw] rounded-2xl object-contain shadow-sm"
               />
             </div>

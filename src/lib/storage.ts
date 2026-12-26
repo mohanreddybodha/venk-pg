@@ -156,3 +156,30 @@ export async function deleteStorageObject(storageKey: string): Promise<void> {
     }),
   );
 }
+
+/**
+ * Reads an image from the private bucket server-side for controlled streaming.
+ */
+export async function getStorageImageObject(storageKey: string): Promise<{
+  bytes: Uint8Array;
+  contentType: "image/jpeg" | "image/png";
+} | null> {
+  const bucket = getBucketName();
+  const client = getStorageClient();
+  try {
+    const res = await client.send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: storageKey,
+      }),
+    );
+    if (!res.Body) return null;
+    const bytes = await res.Body.transformToByteArray();
+    if (!isValidImageMagicBytes(bytes)) return null;
+    const contentType: "image/jpeg" | "image/png" =
+      bytes[0] === 0x89 && bytes[1] === 0x50 ? "image/png" : "image/jpeg";
+    return { bytes, contentType };
+  } catch {
+    return null;
+  }
+}

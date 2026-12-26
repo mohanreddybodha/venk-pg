@@ -71,11 +71,11 @@ export function SettingsTab({
     setBannerBusy(true);
     try {
       const fileToUpload = await imageCompression(rawFile, {
-        maxSizeMB: 0.9,
-        maxWidthOrHeight: 1600,
+        maxSizeMB: 0.25,
+        maxWidthOrHeight: 900,
         useWebWorker: true,
         fileType: rawFile.type === "image/png" ? "image/png" : "image/jpeg",
-        initialQuality: 0.85,
+        initialQuality: 0.8,
       });
       const mimeType: "image/jpeg" | "image/png" =
         fileToUpload.type === "image/png" ? "image/png" : "image/jpeg";

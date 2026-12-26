@@ -3,7 +3,6 @@ import { AppError, handleApiError } from "@/lib/errors";
 import { enforceRateLimit, safeTokenEqual } from "@/lib/rate-limit";
 import { getTodayIST } from "@/lib/dates";
 import { ensureSettings, okJson } from "@/lib/settings";
-import { createPresignedGetUrl } from "@/lib/storage";
 import { getDb } from "@/db";
 import { beds, floors, rooms, tenantStays } from "@/db/schema";
 
@@ -104,8 +103,11 @@ export async function GET(
       roomsByFloor.set(r.floorId, list);
     }
 
-    const bannerUrl = settings.bannerStorageKey
-      ? await createPresignedGetUrl(settings.bannerStorageKey).catch(() => null)
+    const bannerVersion = settings.bannerStorageKey
+      ? settings.bannerStorageKey.replace(/^branding\/banner-/, "").replace(/\.[^.]+$/, "")
+      : null;
+    const bannerUrl = bannerVersion
+      ? `/api/public/apply/${encodeURIComponent(inviteToken)}/banner?v=${encodeURIComponent(bannerVersion)}`
       : null;
 
     return okJson({
