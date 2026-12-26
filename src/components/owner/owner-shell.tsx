@@ -256,13 +256,8 @@ export function OwnerShell() {
     return (
       <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center px-6 py-12">
         <div className="w-full space-y-6 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-7 shadow-xs">
-          <div className="flex flex-col items-center gap-3 text-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icon.svg"
-              alt="App emblem"
-              className="h-14 w-14 rounded-2xl shadow-sm"
-            />
+          <div className="space-y-1 text-center">
+            <h1 className="text-lg font-semibold tracking-tight">Owner Sign In</h1>
             <p className="text-xs text-[var(--fg-muted)]">
               Sign in to manage tenants, rooms, and rent.
             </p>

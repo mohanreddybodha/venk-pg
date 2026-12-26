@@ -108,22 +108,23 @@ body {
   animation: skeletonShimmer 1.4s ease-in-out infinite;
 }
 
-/* Staggered word-by-word reveal for PG intro animation */
-@keyframes wordReveal {
+/* Cinematic curtain-wipe + upward glide reveal for PG intro name */
+@keyframes curtainReveal {
   0% {
     opacity: 0;
-    transform: translateY(18px);
-    filter: blur(6px);
+    clip-path: inset(0 100% 0 0);
+    transform: translateY(10px);
+    letter-spacing: 0.06em;
   }
   100% {
     opacity: 1;
+    clip-path: inset(0 0% 0 0);
     transform: translateY(0);
-    filter: blur(0);
+    letter-spacing: -0.02em;
   }
 }
 
-.animate-word-reveal {
-  display: inline-block;
+.animate-curtain-reveal {
   opacity: 0;
-  animation: wordReveal 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: curtainReveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }

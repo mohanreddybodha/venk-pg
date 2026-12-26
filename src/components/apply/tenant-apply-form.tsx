@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import imageCompression from "browser-image-compression";
 import {
   AlertCircle,
@@ -26,7 +26,10 @@ interface PublicRoom {
   roomType: "AC" | "NON_AC";
   effectivePrice: number;
   totalBeds: number;
+  occupiedBeds?: number;
+  reservedBeds?: number;
   vacantBeds: number;
+  isReservedFull?: boolean;
   isFull: boolean;
 }
 
@@ -104,8 +107,9 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
   const draftKey = `venk_pg_draft_${inviteToken}`;
   const [draftHydrated, setDraftHydrated] = useState(false);
 
-  // Smooth intro animation: PG name centered -> glides into top header (~3s)
+  // Smooth intro animation played EXACTLY ONCE on initial open (never re-runs or blinks)
   const [introPhase, setIntroPhase] = useState<"hold" | "dock" | "done">("hold");
+  const introPlayedRef = useRef(false);
 
   const loadForm = useCallback(async () => {
     setLoading(true);
@@ -282,16 +286,17 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
     uploads,
   ]);
 
-  // Choreographed intro: word-by-word reveal -> smooth travel into exact top header (never fades out!)
+  // Choreographed intro: runs ONCE on initial load -> glides to top header and locks permanently
   useEffect(() => {
-    if (!data || step === "done") return;
-    const dockTimer = setTimeout(() => setIntroPhase("dock"), 1850);
-    const doneTimer = setTimeout(() => setIntroPhase("done"), 2950);
+    if (!data || introPlayedRef.current) return;
+    introPlayedRef.current = true;
+    const dockTimer = setTimeout(() => setIntroPhase("dock"), 1650);
+    const doneTimer = setTimeout(() => setIntroPhase("done"), 2700);
     return () => {
       clearTimeout(dockTimer);
       clearTimeout(doneTimer);
     };
-  }, [data, step]);
+  }, [data]);
 
   const selectedFloor = useMemo(() => {
     if (!data) return null;
@@ -531,11 +536,8 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
   };
 
   if (loading) {
-    return (
-      <main className="flex min-h-dvh items-center justify-center p-6">
-        <Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" />
-      </main>
-    );
+    // Calm blank themed canvas (no spinning loader before the PG intro animation)
+    return <main className="min-h-dvh bg-[var(--bg)]" aria-busy="true" />;
   }
 
   if (invalidReason || !data) {
@@ -573,7 +575,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg pb-10">
-      {/* Choreographed PG Name Intro: word-by-word reveal -> glides smoothly into top-left header without disappearing */}
+      {/* Choreographed PG Name Intro: curtain-wipe reveal -> smoothly docks into top-left header (runs once, never blinks) */}
       {introPhase !== "done" && (
         <>
           <div
@@ -584,7 +586,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed z-50 transition-all duration-[950ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="pointer-events-none fixed z-50 transition-all duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={
               introPhase === "dock"
                 ? {
@@ -596,40 +598,29 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                 : {
                     top: "46dvh",
                     left: "50%",
-                    transform: "translate(-50%, -50%) scale(1.45)",
+                    transform: "translate(-50%, -50%) scale(1.42)",
                     maxWidth: "82vw",
                   }
             }
           >
             <p
-              className={`font-semibold tracking-tight text-[var(--fg)] transition-all duration-700 ${
+              className={`animate-curtain-reveal font-semibold text-[var(--fg)] ${
                 introPhase === "dock"
                   ? "truncate text-left text-base"
                   : "text-center text-base leading-tight"
               }`}
             >
-              {data.pgName
-                .split(/\s+/)
-                .filter(Boolean)
-                .map((word, idx) => (
-                  <span
-                    key={`${word}-${idx}`}
-                    className="animate-word-reveal mr-[0.28em] last:mr-0"
-                    style={{ animationDelay: `${idx * 140}ms` }}
-                  >
-                    {word}
-                  </span>
-                ))}
+              {data.pgName}
             </p>
           </div>
         </>
       )}
 
-      {/* Curved Top Header matching Owner Shell */}
+      {/* Curved Top Header matching Owner Shell — rock-solid sticky once docked */}
       <header className="sticky top-0 z-30 rounded-b-[28px] border-b border-[var(--border)] bg-[var(--surface)]/95 px-5 py-3.5 shadow-xs backdrop-blur-md">
         <div className="flex items-center justify-between gap-2">
           <h1
-            className={`truncate text-base font-semibold tracking-tight transition-opacity duration-200 ${
+            className={`truncate text-base font-semibold tracking-tight ${
               introPhase === "done" ? "opacity-100" : "opacity-0"
             }`}
           >
@@ -811,8 +802,16 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                       subtitle: `${room.roomType === "AC" ? "AC" : "Non-AC"} • ${formatInr(
                         room.effectivePrice,
                       )}/mo`,
-                      badge: room.isFull ? "Full" : `${room.vacantBeds} vacant`,
-                      badgeTone: room.isFull ? "danger" : "success",
+                      badge: room.isReservedFull
+                        ? "Reserved"
+                        : room.isFull
+                          ? "Full"
+                          : `${room.vacantBeds} available`,
+                      badgeTone: room.isReservedFull
+                        ? "neutral"
+                        : room.isFull
+                          ? "danger"
+                          : "success",
                       disabled: room.isFull,
                     }))}
                     onChange={(nextRoomId) => {

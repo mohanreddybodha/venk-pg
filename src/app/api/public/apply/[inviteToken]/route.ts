@@ -28,7 +28,7 @@ export async function GET(
     }
 
     const db = getDb();
-    const [floorRows, roomRows, bedRows, activeStays] = await Promise.all([
+    const [floorRows, roomRows, bedRows, activeStays, requestedStays] = await Promise.all([
       db.select().from(floors).orderBy(asc(floors.floorNumber)),
       db.select().from(rooms).orderBy(asc(rooms.roomNumber)),
       db.select({ id: beds.id, roomId: beds.roomId }).from(beds).where(eq(beds.isActive, true)),
@@ -36,11 +36,23 @@ export async function GET(
         .select({ assignedBedId: tenantStays.assignedBedId })
         .from(tenantStays)
         .where(eq(tenantStays.status, "ACTIVE")),
+      db
+        .select({ requestedRoomId: tenantStays.requestedRoomId })
+        .from(tenantStays)
+        .where(eq(tenantStays.status, "REQUESTED")),
     ]);
 
     const occupiedBedIds = new Set(
       activeStays.map((s) => s.assignedBedId).filter((v): v is string => Boolean(v)),
     );
+
+    const reservedByRoom = new Map<string, number>();
+    for (const reqStay of requestedStays) {
+      reservedByRoom.set(
+        reqStay.requestedRoomId,
+        (reservedByRoom.get(reqStay.requestedRoomId) ?? 0) + 1,
+      );
+    }
 
     const bedStats = new Map<string, { total: number; occupied: number }>();
     for (const b of bedRows) {
@@ -58,14 +70,20 @@ export async function GET(
         roomType: "AC" | "NON_AC";
         effectivePrice: number;
         totalBeds: number;
+        occupiedBeds: number;
+        reservedBeds: number;
         vacantBeds: number;
+        isReservedFull: boolean;
         isFull: boolean;
       }>
     >();
 
     for (const r of roomRows) {
       const stat = bedStats.get(r.id) ?? { total: 0, occupied: 0 };
-      const vacantBeds = Math.max(0, stat.total - stat.occupied);
+      const reservedBeds = reservedByRoom.get(r.id) ?? 0;
+      const vacantBeds = Math.max(0, stat.total - stat.occupied - reservedBeds);
+      const isOccupiedFull = stat.total === 0 || stat.occupied >= stat.total;
+      const isReservedFull = !isOccupiedFull && vacantBeds === 0;
       const defaultPrice =
         r.roomType === "AC" ? settings.acPricePerBed : settings.nonAcPricePerBed;
 
@@ -76,8 +94,11 @@ export async function GET(
         roomType: r.roomType,
         effectivePrice: r.priceOverride ?? defaultPrice,
         totalBeds: stat.total,
+        occupiedBeds: stat.occupied,
+        reservedBeds,
         vacantBeds,
-        isFull: stat.total === 0 || vacantBeds === 0,
+        isReservedFull,
+        isFull: isOccupiedFull || isReservedFull,
       });
       roomsByFloor.set(r.floorId, list);
     }

@@ -446,6 +446,33 @@ export function TenantsTab({
     }
   }, [loadedByStatus, search, paymentFilter, roomTypeFilter, floorFilter, fetchStatus]);
 
+  // Real-time-feel background sync: polls every 12s ONLY while tab is visible + on focus/online
+  const prevReqCountRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (loadedByStatus.REQUESTED && prevReqCountRef.current !== null && counts.requested > prevReqCountRef.current) {
+      toast.info("New tenant application received!");
+    }
+    if (loadedByStatus.REQUESTED) {
+      prevReqCountRef.current = counts.requested;
+    }
+  }, [counts.requested, loadedByStatus.REQUESTED]);
+
+  useEffect(() => {
+    const syncNow = () => {
+      if (document.visibilityState === "visible") {
+        void fetchStatus(status, { silent: true });
+      }
+    };
+    const interval = setInterval(syncNow, 12000);
+    window.addEventListener("focus", syncNow);
+    window.addEventListener("online", syncNow);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", syncNow);
+      window.removeEventListener("online", syncNow);
+    };
+  }, [status, fetchStatus]);
+
   const openFilterSheet = () => {
     setDraftPayment(paymentFilter);
     setDraftRoomType(roomTypeFilter);

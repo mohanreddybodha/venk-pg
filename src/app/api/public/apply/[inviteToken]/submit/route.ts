@@ -74,15 +74,27 @@ export async function POST(
           WHERE ts.status = 'ACTIVE' AND b.room_id = ${parsed.requestedRoomId}
         `,
       );
+      const reservedResult = await tx.execute(
+        sql`
+          SELECT count(*)::int AS cnt
+          FROM tenant_stays ts
+          WHERE ts.status = 'REQUESTED' AND ts.requested_room_id = ${parsed.requestedRoomId}
+        `,
+      );
       const totalBeds = bedTotalRow?.count ?? 0;
       const occupiedBeds = Number(
         (occupiedResult.rows[0] as { cnt?: number } | undefined)?.cnt ?? 0,
       );
+      const reservedBeds = Number(
+        (reservedResult.rows[0] as { cnt?: number } | undefined)?.cnt ?? 0,
+      );
 
-      if (totalBeds === 0 || occupiedBeds >= totalBeds) {
+      if (totalBeds === 0 || occupiedBeds + reservedBeds >= totalBeds) {
         throw new AppError(
           "ROOM_FULL",
-          `Room ${roomRow.room_number} just filled up. Please select another available room.`,
+          occupiedBeds >= totalBeds
+            ? `Room ${roomRow.room_number} is now full. Please select another available room.`
+            : `All remaining beds in Room ${roomRow.room_number} are reserved by pending requests. Please select another room.`,
           409,
         );
       }
