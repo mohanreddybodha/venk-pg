@@ -198,7 +198,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={onOpenQr}
-            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 text-xs font-semibold text-[var(--accent-fg)] active:scale-95"
+            className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] active:scale-95"
           >
             <QrCode className="h-4 w-4" />
             View QR
@@ -213,7 +213,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium hover:bg-[var(--surface-muted)]"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] text-xs font-medium hover:bg-[var(--surface-muted)] active:scale-95"
           >
             <Share2 className="h-3.5 w-3.5" />
             Share
@@ -221,14 +221,10 @@ export function SettingsTab({
           <button
             type="button"
             onClick={handleCopy}
-            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border text-xs font-medium transition ${
-              copied
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                : "border-[var(--border)] hover:bg-[var(--surface-muted)]"
-            }`}
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] text-xs font-medium hover:bg-[var(--surface-muted)] active:scale-95"
           >
             {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-            {copied ? "Copied" : "Copy"}
+            Copy
           </button>
           <button
             type="button"
@@ -252,7 +248,7 @@ export function SettingsTab({
         <button
           type="button"
           onClick={toggleTheme}
-          className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[var(--border)] px-3.5 text-xs font-semibold hover:bg-[var(--surface-muted)]"
+          className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[var(--border)] px-4 text-xs font-semibold hover:bg-[var(--surface-muted)] active:scale-95"
         >
           {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           {theme === "dark" ? "Light" : "Dark"}
@@ -308,7 +304,7 @@ export function SettingsTab({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Save PG Name
@@ -344,7 +340,7 @@ export function SettingsTab({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Save Terms
@@ -387,7 +383,7 @@ export function SettingsTab({
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Save Grace Period

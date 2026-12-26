@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import imageCompression from "browser-image-compression";
 import {
+  BedDouble,
   Check,
   DoorOpen,
   Loader2,
@@ -89,13 +90,6 @@ interface PropertyBedOption {
   bedId: string;
   bedLabel: string;
 }
-
-const PAYMENT_STYLES: Record<PaymentStatus, string> = {
-  PAID: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  PENDING: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  OVERDUE: "bg-red-500/15 text-red-600 dark:text-red-400",
-  PARTIAL: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
-};
 
 const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   PAID: "Paid",
@@ -816,13 +810,17 @@ export function TenantsTab({
                     <p className="truncate text-[15px] font-semibold tracking-tight text-[var(--fg)]">
                       {t.fullName}
                     </p>
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
                       <span className="inline-flex items-center gap-1 font-medium text-[var(--fg-muted)]">
+                        <span>{t.floorLabel}</span>
                         <DoorOpen className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                        <span className="tabular-nums">
-                          {t.floorLabel} • {t.roomNumber}
-                          {t.status === "ACTIVE" && t.bedLabel ? ` • ${t.bedLabel}` : ""}
-                        </span>
+                        <span className="tabular-nums">{t.roomNumber}</span>
+                        {t.status === "ACTIVE" && t.bedLabel && (
+                          <>
+                            <BedDouble className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                            <span className="tabular-nums">{t.bedLabel}</span>
+                          </>
+                        )}
                       </span>
                       <span
                         className={`inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-white px-1.5 py-0.5 text-[11px] font-semibold ${
@@ -849,15 +847,13 @@ export function TenantsTab({
                   >
                     <Phone className="h-4 w-4" />
                   </a>
-                  <span className="text-[11px] font-medium tabular-nums text-[var(--fg-muted)]">
-                    {t.status === "REQUESTED"
-                      ? formatTimeAgo(t.createdAt)
-                      : t.status === "ACTIVE"
-                        ? formatShortDate(t.joiningDate)
-                        : t.checkedOutAt
-                          ? `Out ${formatShortDate(t.checkedOutAt)}`
-                          : "Out"}
-                  </span>
+                  {t.status !== "CHECKED_OUT" && (
+                    <span className="text-[11px] font-medium tabular-nums text-[var(--fg-muted)]">
+                      {t.status === "REQUESTED"
+                        ? formatTimeAgo(t.createdAt)
+                        : formatShortDate(t.joiningDate)}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -891,33 +887,19 @@ export function TenantsTab({
 
               {t.status === "ACTIVE" && (
                 <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`h-2.5 w-2.5 rounded-full ${
-                        t.paymentStatus === "PAID"
-                          ? "bg-emerald-500"
-                          : t.paymentStatus === "OVERDUE"
-                            ? "bg-red-500"
-                            : t.paymentStatus === "PARTIAL"
-                              ? "bg-sky-500"
-                              : "bg-amber-500"
-                      }`}
-                      aria-hidden="true"
+                  <div className="w-36">
+                    <ThemedSelect
+                      label=""
+                      sheetTitle={`Payment — ${t.fullName}`}
+                      value={t.paymentStatus}
+                      options={[
+                        { value: "PAID", label: "Paid" },
+                        { value: "PENDING", label: "Pending" },
+                        { value: "OVERDUE", label: "Overdue" },
+                        { value: "PARTIAL", label: "Partial" },
+                      ]}
+                      onChange={(next) => void handleUpdatePayment(t.id, next as PaymentStatus)}
                     />
-                    <div className="w-36">
-                      <ThemedSelect
-                        label=""
-                        sheetTitle={`Payment — ${t.fullName}`}
-                        value={t.paymentStatus}
-                        options={[
-                          { value: "PAID", label: "Paid" },
-                          { value: "PENDING", label: "Pending" },
-                          { value: "OVERDUE", label: "Overdue" },
-                          { value: "PARTIAL", label: "Partial" },
-                        ]}
-                        onChange={(next) => void handleUpdatePayment(t.id, next as PaymentStatus)}
-                      />
-                    </div>
                   </div>
 
                   <button
@@ -938,12 +920,12 @@ export function TenantsTab({
               )}
 
               {t.status === "CHECKED_OUT" && (
-                <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2 text-[11px] tabular-nums text-[var(--fg-muted)]">
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2.5 text-xs tabular-nums text-[var(--fg-muted)]">
                   <span>Joined {formatShortDate(t.joiningDate)}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 font-semibold ${PAYMENT_STYLES[t.paymentStatus]}`}
-                  >
-                    {PAYMENT_LABELS[t.paymentStatus]}
+                  <span>
+                    {t.checkedOutAt
+                      ? `Out ${formatShortDate(t.checkedOutAt)}`
+                      : "Checked Out"}
                   </span>
                 </div>
               )}

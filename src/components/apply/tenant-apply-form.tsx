@@ -739,7 +739,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
               onClick={() => {
                 if (validateStep1()) setStep(2);
               }}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98]"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98]"
             >
               Next: Room &amp; Documents
               <ChevronRight className="h-4 w-4" />
@@ -938,7 +938,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="inline-flex min-h-12 items-center justify-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium"
+                className="inline-flex min-h-12 items-center justify-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 text-sm font-medium"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Back
@@ -949,7 +949,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                   if (validateStep2()) setStep(3);
                 }}
                 disabled={uploadingSlot !== null}
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
               >
                 Next: Terms &amp; Conditions
                 <ChevronRight className="h-4 w-4" />
@@ -983,7 +983,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="inline-flex min-h-12 items-center justify-center gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium"
+                className="inline-flex min-h-12 items-center justify-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 text-sm font-medium"
               >
                 <ChevronLeft className="h-4 w-4" />
                 Back
@@ -992,7 +992,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                 type="button"
                 disabled={!termsAccepted}
                 onClick={() => setStep("preview")}
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-40"
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-40"
               >
                 Preview Application
                 <ChevronRight className="h-4 w-4" />
@@ -1063,7 +1063,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                 type="button"
                 onClick={() => setStep(1)}
                 disabled={submitting}
-                className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium disabled:opacity-50"
+                className="inline-flex min-h-12 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-5 text-sm font-medium disabled:opacity-50"
               >
                 <Pencil className="h-4 w-4" />
                 Edit Details
@@ -1072,7 +1072,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                 type="button"
                 onClick={handleSubmit}
                 disabled={submitting}
-                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
+                className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-60"
               >
                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                 Confirm &amp; Submit

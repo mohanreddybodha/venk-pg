@@ -126,31 +126,27 @@ export function QrShareModal({ open, pgName, inviteUrl, onClose }: QrShareModalP
           <button
             type="button"
             onClick={handleShare}
-            className="inline-flex flex-col items-center justify-center gap-1 rounded-xl bg-[var(--accent)] px-2 py-2.5 text-xs font-semibold text-[var(--accent-fg)] hover:opacity-95"
+            aria-label="Share invite link"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-transparent text-[var(--fg)] transition hover:bg-[var(--surface-muted)] active:scale-95"
           >
             <Share2 className="h-4 w-4" />
-            Share
           </button>
           <button
             type="button"
             onClick={handleCopy}
-            className={`inline-flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-medium transition ${
-              copied
-                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                : "border-[var(--border)] hover:bg-[var(--surface-muted)]"
-            }`}
+            aria-label={copied ? "Copied" : "Copy invite link"}
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-transparent text-[var(--fg)] transition hover:bg-[var(--surface-muted)] active:scale-95"
           >
             {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-            {copied ? "Copied" : "Copy"}
           </button>
           <button
             type="button"
             onClick={handleDownload}
             disabled={!qrDataUrl}
-            className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border)] px-2 py-2.5 text-xs font-medium hover:bg-[var(--surface-muted)] disabled:opacity-50"
+            aria-label="Download QR code PNG"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--border)] bg-transparent text-[var(--fg)] transition hover:bg-[var(--surface-muted)] active:scale-95 disabled:opacity-50"
           >
             <Download className="h-4 w-4" />
-            Save PNG
           </button>
         </div>
       </div>

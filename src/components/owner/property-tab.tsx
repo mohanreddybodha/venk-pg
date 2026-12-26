@@ -376,7 +376,7 @@ export function PropertyTab() {
         <button
           type="button"
           onClick={openAddFloor}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 text-sm font-medium transition hover:bg-[var(--surface-muted)] active:scale-[0.98]"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-sm font-medium transition hover:bg-[var(--surface-muted)] active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" />
           Add Floor
@@ -384,7 +384,7 @@ export function PropertyTab() {
         <button
           type="button"
           onClick={() => openAddRoom()}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98]"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98]"
         >
           <Plus className="h-4 w-4" />
           Add Room
@@ -460,7 +460,7 @@ export function PropertyTab() {
                     <button
                       type="button"
                       onClick={() => setDeleteTarget({ kind: "floor", item: floor })}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--fg-muted)] hover:bg-red-500/10 hover:text-red-500"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-red-500 transition hover:bg-red-500/10 active:scale-95"
                       aria-label={`Delete ${floor.label}`}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -496,10 +496,10 @@ export function PropertyTab() {
                               </span>
                               {room.isFull ? (
                                 <span
-                                  className={`text-xs font-semibold ${
+                                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
                                     (room.reservedBeds ?? 0) > 0 && room.occupiedBeds < room.totalBeds
-                                      ? "text-amber-500"
-                                      : "text-red-500"
+                                      ? "border-amber-500/45 text-amber-500"
+                                      : "border-red-500/45 text-red-500"
                                   }`}
                                 >
                                   {(room.reservedBeds ?? 0) > 0 && room.occupiedBeds < room.totalBeds
@@ -507,13 +507,13 @@ export function PropertyTab() {
                                     : "Full"}
                                 </span>
                               ) : (
-                                <span className="text-xs font-semibold text-emerald-500">
+                                <span className="rounded-full border border-emerald-500/45 px-2 py-0.5 text-[11px] font-semibold text-emerald-500">
                                   {room.vacantBeds} open
                                 </span>
                               )}
                               {(room.reservedBeds ?? 0) > 0 && !room.isFull && (
-                                <span className="text-xs font-semibold text-amber-500">
-                                  • {room.reservedBeds} reserved
+                                <span className="rounded-full border border-amber-500/45 px-2 py-0.5 text-[11px] font-semibold text-amber-500">
+                                  {room.reservedBeds} reserved
                                 </span>
                               )}
                             </div>
@@ -569,7 +569,7 @@ export function PropertyTab() {
                             <button
                               type="button"
                               onClick={() => setDeleteTarget({ kind: "room", item: room })}
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--fg-muted)] hover:bg-red-500/10 hover:text-red-500"
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-red-500 transition hover:bg-red-500/10 active:scale-95"
                               aria-label={`Delete Room ${room.roomNumber}`}
                             >
                               <Trash2 className="h-4 w-4" />
@@ -625,7 +625,7 @@ export function PropertyTab() {
           <button
             type="submit"
             disabled={floorSaving}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
           >
             {floorSaving && <Loader2 className="h-4 w-4 animate-spin" />}
             Save Floor
@@ -741,7 +741,7 @@ export function PropertyTab() {
           <button
             type="submit"
             disabled={roomSaving}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
           >
             {roomSaving && <Loader2 className="h-4 w-4 animate-spin" />}
             {editingRoom ? "Save Changes" : "Create Room"}

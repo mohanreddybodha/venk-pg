@@ -48,7 +48,7 @@ export function ThemedSelect({
         type="button"
         disabled={disabled}
         onClick={() => setOpen(true)}
-        className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border bg-[var(--bg)] px-3 text-left text-sm transition active:scale-[0.99] disabled:opacity-50 ${
+        className={`flex min-h-10 w-full items-center justify-between gap-2 rounded-full border bg-[var(--bg)] px-3.5 text-left text-sm transition active:scale-[0.99] disabled:opacity-50 ${
           error
             ? "border-red-500"
             : open

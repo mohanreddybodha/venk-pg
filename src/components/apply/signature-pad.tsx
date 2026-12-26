@@ -104,7 +104,7 @@ export function SignaturePad({ onConfirm, disabled = false }: SignaturePadProps)
           type="button"
           onClick={handleClear}
           disabled={!hasInk || disabled}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-muted)] disabled:opacity-40"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--border)] px-3.5 text-xs font-medium hover:bg-[var(--surface-muted)] disabled:opacity-40"
         >
           <Eraser className="h-3.5 w-3.5" />
           Clear
@@ -113,7 +113,7 @@ export function SignaturePad({ onConfirm, disabled = false }: SignaturePadProps)
           type="button"
           onClick={handleUseSignature}
           disabled={!hasInk || disabled}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] hover:opacity-95 disabled:opacity-40"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] hover:opacity-95 disabled:opacity-40"
         >
           <Check className="h-3.5 w-3.5" />
           Use Signature
