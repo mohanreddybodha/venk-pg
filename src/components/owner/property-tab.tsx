@@ -35,6 +35,7 @@ interface RoomItem {
   effectivePrice: number;
   totalBeds: number;
   occupiedBeds: number;
+  reservedBeds?: number;
   vacantBeds: number;
   isFull: boolean;
   beds: BedItem[];
@@ -494,37 +495,58 @@ export function PropertyTab() {
                                 {room.roomType === "AC" ? "AC" : "Non-AC"}
                               </span>
                               {room.isFull ? (
-                                <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-semibold text-red-500">
-                                  Full
+                                <span
+                                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                    (room.reservedBeds ?? 0) > 0 && room.occupiedBeds < room.totalBeds
+                                      ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                                      : "bg-red-500/15 text-red-500"
+                                  }`}
+                                >
+                                  {(room.reservedBeds ?? 0) > 0 && room.occupiedBeds < room.totalBeds
+                                    ? "Reserved"
+                                    : "Full"}
                                 </span>
                               ) : (
                                 <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                                  {room.vacantBeds} vacant
+                                  {room.vacantBeds} open
+                                </span>
+                              )}
+                              {(room.reservedBeds ?? 0) > 0 && !room.isFull && (
+                                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                                  {room.reservedBeds} reserved
                                 </span>
                               )}
                             </div>
 
-                            {/* Visual bed dots + rent */}
+                            {/* Visual bed dots: Teal = Occupied, Orange = Reserved (Pending), Hollow = Vacant */}
                             <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--fg-muted)]">
                               <div
                                 className="inline-flex items-center gap-1"
-                                aria-label={`${room.occupiedBeds} of ${room.totalBeds} beds occupied`}
+                                aria-label={`${room.occupiedBeds} occupied, ${room.reservedBeds ?? 0} reserved, ${room.totalBeds} total`}
                               >
-                                {room.beds.map((bed) => (
-                                  <span
-                                    key={bed.id}
-                                    title={
-                                      bed.isOccupied
-                                        ? `${bed.bedLabel}: ${bed.occupantName}`
-                                        : `${bed.bedLabel}: Vacant`
+                                {(() => {
+                                  let remainingReserved = room.reservedBeds ?? 0;
+                                  return room.beds.map((bed) => {
+                                    let dotClass =
+                                      "border border-[var(--fg-muted)]/50 bg-transparent";
+                                    let dotTitle = `${bed.bedLabel}: Open`;
+                                    if (bed.isOccupied) {
+                                      dotClass = "bg-[var(--accent)]";
+                                      dotTitle = `${bed.bedLabel}: ${bed.occupantName}`;
+                                    } else if (remainingReserved > 0) {
+                                      remainingReserved -= 1;
+                                      dotClass = "bg-amber-500";
+                                      dotTitle = `${bed.bedLabel}: Reserved (pending request)`;
                                     }
-                                    className={`h-2.5 w-2.5 rounded-full ${
-                                      bed.isOccupied
-                                        ? "bg-[var(--accent)]"
-                                        : "border border-[var(--fg-muted)]/50 bg-transparent"
-                                    }`}
-                                  />
-                                ))}
+                                    return (
+                                      <span
+                                        key={bed.id}
+                                        title={dotTitle}
+                                        className={`h-2.5 w-2.5 rounded-full ${dotClass}`}
+                                      />
+                                    );
+                                  });
+                                })()}
                                 <span className="ml-1 tabular-nums">
                                   {room.occupiedBeds}/{room.totalBeds}
                                 </span>

@@ -41,7 +41,9 @@ export function ThemedSelect({
 
   return (
     <div className="space-y-1">
-      <span className="block text-xs font-medium text-[var(--fg-muted)]">{label}</span>
+      {label && (
+        <span className="block text-xs font-medium text-[var(--fg-muted)]">{label}</span>
+      )}
       <button
         type="button"
         disabled={disabled}

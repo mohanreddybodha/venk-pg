@@ -446,32 +446,8 @@ export function TenantsTab({
     }
   }, [loadedByStatus, search, paymentFilter, roomTypeFilter, floorFilter, fetchStatus]);
 
-  // Real-time-feel background sync: polls every 12s ONLY while tab is visible + on focus/online
-  const prevReqCountRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (loadedByStatus.REQUESTED && prevReqCountRef.current !== null && counts.requested > prevReqCountRef.current) {
-      toast.info("New tenant application received!");
-    }
-    if (loadedByStatus.REQUESTED) {
-      prevReqCountRef.current = counts.requested;
-    }
-  }, [counts.requested, loadedByStatus.REQUESTED]);
-
-  useEffect(() => {
-    const syncNow = () => {
-      if (document.visibilityState === "visible") {
-        void fetchStatus(status, { silent: true });
-      }
-    };
-    const interval = setInterval(syncNow, 12000);
-    window.addEventListener("focus", syncNow);
-    window.addEventListener("online", syncNow);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener("focus", syncNow);
-      window.removeEventListener("online", syncNow);
-    };
-  }, [status, fetchStatus]);
+  // Keep Neon compute scale-to-zero friendly: NO background polling interval.
+  // Owner gets fresh data on page load or manual refresh.
 
   const openFilterSheet = () => {
     setDraftPayment(paymentFilter);
@@ -787,55 +763,95 @@ export function TenantsTab({
           </div>
         </div>
       ) : (
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           {tenants.map((t) => (
-            <div
+            <article
               key={t.id}
-              className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3.5"
+              className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] transition"
             >
+              {/* Primary tappable summary area — strong F-pattern hierarchy using full card width */}
               <button
                 type="button"
                 onClick={() => void openProfile(t)}
-                className="flex w-full items-center gap-3 text-left"
+                className="flex w-full items-center gap-3.5 px-4 pt-4 pb-3.5 text-left active:bg-[var(--surface-muted)]/50"
               >
                 {t.avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={t.avatarUrl}
                     alt={t.fullName}
-                    className="h-11 w-11 shrink-0 rounded-full border border-[var(--border)] object-cover"
+                    className="h-12 w-12 shrink-0 rounded-full border border-[var(--border)] object-cover"
                   />
                 ) : (
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-xs font-bold text-[var(--accent)]">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-sm font-bold text-[var(--accent)]">
                     {initialsOf(t.fullName)}
                   </div>
                 )}
 
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] font-semibold">{t.fullName}</p>
-                  <p className="truncate text-xs tabular-nums text-[var(--fg-muted)]">
-                    Room {t.roomNumber}
-                    {t.bedLabel ? ` • ${t.bedLabel}` : ""} •{" "}
-                    {t.roomType === "AC" ? "AC" : "Non-AC"} • {t.mobileNumber}
-                  </p>
-                </div>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-[15px] font-semibold tracking-tight text-[var(--fg)]">
+                      {t.fullName}
+                    </p>
+                    {t.status === "ACTIVE" ? (
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          PAYMENT_STYLES[t.paymentStatus]
+                        }`}
+                      >
+                        {PAYMENT_LABELS[t.paymentStatus]}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--fg-muted)]">
+                        Room {t.roomNumber}
+                      </span>
+                    )}
+                  </div>
 
-                {t.status === "ACTIVE" && (
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      PAYMENT_STYLES[t.paymentStatus]
-                    }`}
-                  >
-                    {PAYMENT_LABELS[t.paymentStatus]}
-                  </span>
-                )}
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-[var(--fg-muted)]">
+                    <span className="truncate tabular-nums">
+                      {t.status === "ACTIVE"
+                        ? `Room ${t.roomNumber}${t.bedLabel ? ` • ${t.bedLabel}` : ""} • ${t.roomType === "AC" ? "AC" : "Non-AC"}`
+                        : `${t.roomType === "AC" ? "AC" : "Non-AC"}${t.monthlyRentSnapshot ? ` • ${formatInr(t.monthlyRentSnapshot)}/mo` : ""}`}
+                    </span>
+                    <span className="shrink-0 tabular-nums">{t.mobileNumber}</span>
+                  </div>
+                </div>
               </button>
 
+              {/* Status-specific footer bar spanning edge-to-edge */}
+              {t.status === "REQUESTED" && (
+                <div className="flex items-center gap-2 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setRejectTarget({ id: t.id, fullName: t.fullName })}
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--fg-muted)] transition hover:border-red-500/40 hover:text-red-500 active:scale-95"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void openAcceptModal({
+                        id: t.id,
+                        fullName: t.fullName,
+                        requestedRoomId: t.roomId,
+                      })
+                    }
+                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98]"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    Accept &amp; Assign Bed
+                  </button>
+                </div>
+              )}
+
               {t.status === "ACTIVE" && (
-                <div className="mt-3 flex items-end justify-between gap-2 border-t border-[var(--border)] pt-2.5">
+                <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2.5">
                   <div className="w-40">
                     <ThemedSelect
-                      label="Payment Status"
+                      label=""
                       sheetTitle={`Payment — ${t.fullName}`}
                       value={t.paymentStatus}
                       options={[
@@ -858,40 +874,24 @@ export function TenantsTab({
                         bedLabel: t.bedLabel,
                       })
                     }
-                    className="min-h-10 rounded-full bg-red-500/15 px-4 text-xs font-semibold text-red-600 transition active:scale-95 dark:text-red-400"
+                    className="min-h-10 rounded-full bg-red-500/12 px-4 text-xs font-semibold text-red-600 transition hover:bg-red-500/20 active:scale-95 dark:text-red-400"
                   >
                     Check Out
                   </button>
                 </div>
               )}
 
-              {t.status === "REQUESTED" && (
-                <div className="mt-3 flex gap-2 border-t border-[var(--border)] pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setRejectTarget({ id: t.id, fullName: t.fullName })}
-                    className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full border border-[var(--border)] px-4 text-xs font-medium text-[var(--fg-muted)] hover:text-red-500"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Reject
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void openAcceptModal({
-                        id: t.id,
-                        fullName: t.fullName,
-                        requestedRoomId: t.roomId,
-                      })
-                    }
-                    className="inline-flex min-h-10 flex-1 items-center justify-center gap-1 rounded-full bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    Accept &amp; Assign Bed
-                  </button>
+              {t.status === "CHECKED_OUT" && (
+                <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2 text-[11px] tabular-nums text-[var(--fg-muted)]">
+                  <span>Joined {t.joiningDate}</span>
+                  <span>
+                    {t.checkedOutAt
+                      ? `Out ${new Date(t.checkedOutAt).toLocaleDateString("en-IN")}`
+                      : "Checked Out"}
+                  </span>
                 </div>
               )}
-            </div>
+            </article>
           ))}
         </div>
       )}

@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     const settings = await ensureSettings();
     const db = getDb();
 
-    const [floorRows, roomRows, bedRows, activeStays] = await Promise.all([
+    const [floorRows, roomRows, bedRows, activeStays, requestedStays] = await Promise.all([
       db.select().from(floors).orderBy(asc(floors.floorNumber)),
       db.select().from(rooms).orderBy(asc(rooms.roomNumber)),
       db
@@ -26,7 +26,19 @@ export async function GET(req: Request) {
         })
         .from(tenantStays)
         .where(eq(tenantStays.status, "ACTIVE")),
+      db
+        .select({ requestedRoomId: tenantStays.requestedRoomId })
+        .from(tenantStays)
+        .where(eq(tenantStays.status, "REQUESTED")),
     ]);
+
+    const reservedByRoom = new Map<string, number>();
+    for (const reqStay of requestedStays) {
+      reservedByRoom.set(
+        reqStay.requestedRoomId,
+        (reservedByRoom.get(reqStay.requestedRoomId) ?? 0) + 1,
+      );
+    }
 
     const occupantByBed = new Map<string, string>();
     for (const s of activeStays) {
@@ -63,6 +75,7 @@ export async function GET(req: Request) {
         effectivePrice: number;
         totalBeds: number;
         occupiedBeds: number;
+        reservedBeds: number;
         vacantBeds: number;
         isFull: boolean;
         beds: Array<{ id: string; bedLabel: string; isOccupied: boolean; occupantName: string | null }>;
@@ -72,6 +85,11 @@ export async function GET(req: Request) {
     for (const r of roomRows) {
       const rBeds = bedsByRoom.get(r.id) ?? [];
       const rOccupied = rBeds.filter((b) => b.isOccupied).length;
+      const rReserved = Math.min(
+        Math.max(0, rBeds.length - rOccupied),
+        reservedByRoom.get(r.id) ?? 0,
+      );
+      const rVacant = Math.max(0, rBeds.length - rOccupied - rReserved);
       const defaultPrice =
         r.roomType === "AC" ? settings.acPricePerBed : settings.nonAcPricePerBed;
       const effectivePrice = r.priceOverride ?? defaultPrice;
@@ -86,8 +104,9 @@ export async function GET(req: Request) {
         effectivePrice,
         totalBeds: rBeds.length,
         occupiedBeds: rOccupied,
-        vacantBeds: Math.max(0, rBeds.length - rOccupied),
-        isFull: rBeds.length > 0 && rOccupied >= rBeds.length,
+        reservedBeds: rReserved,
+        vacantBeds: rVacant,
+        isFull: rBeds.length > 0 && rOccupied + rReserved >= rBeds.length,
         beds: rBeds,
       });
       roomsByFloor.set(r.floorId, list);
