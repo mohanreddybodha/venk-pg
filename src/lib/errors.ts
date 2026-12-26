@@ -28,18 +28,21 @@ export class AppError extends Error {
   readonly code: ErrorCode;
   readonly status: number;
   readonly fieldErrors?: Record<string, string>;
+  readonly headers?: HeadersInit;
 
   constructor(
     code: ErrorCode,
     message: string,
     status: number,
     fieldErrors?: Record<string, string>,
+    headers?: HeadersInit,
   ) {
     super(message);
     this.name = "AppError";
     this.code = code;
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.headers = headers;
   }
 }
 
@@ -96,7 +99,7 @@ export function zodFieldErrors(err: ZodError): Record<string, string> {
  */
 export function handleApiError(err: unknown, context?: { requestId?: string; route?: string }) {
   if (err instanceof AppError) {
-    return jsonError(err.code, err.message, err.status, err.fieldErrors);
+    return jsonError(err.code, err.message, err.status, err.fieldErrors, err.headers);
   }
 
   if (err instanceof ZodError) {

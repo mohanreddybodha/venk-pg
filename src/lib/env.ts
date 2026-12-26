@@ -29,6 +29,8 @@ const serverEnvSchema = z.object({
   RESEND_FROM_EMAIL: z.string().default("onboarding@resend.dev"),
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
+  KV_REST_API_URL: z.string().url().optional(),
+  KV_REST_API_TOKEN: z.string().min(1).optional(),
   CRON_SECRET: z.string().min(16).optional(),
 });
 

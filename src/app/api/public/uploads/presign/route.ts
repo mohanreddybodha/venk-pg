@@ -1,17 +1,18 @@
 import { AppError, handleApiError } from "@/lib/errors";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { assertSameOrigin, enforceRateLimit, safeTokenEqual } from "@/lib/rate-limit";
 import { ensureSettings, okJson } from "@/lib/settings";
 import { buildStorageKey, createPresignedPutUrl } from "@/lib/storage";
 import { presignUploadSchema } from "@/lib/validation/schemas";
 
 export async function POST(req: Request) {
   try {
-    await enforceRateLimit({ req, bucket: "public-presign", limit: 30, windowSeconds: 60 });
+    assertSameOrigin(req);
+    await enforceRateLimit({ req, bucket: "public-presign", limit: 12, windowSeconds: 60 });
     const body = await req.json();
     const parsed = presignUploadSchema.parse(body);
 
     const settings = await ensureSettings();
-    if (parsed.inviteToken !== settings.inviteToken) {
+    if (!safeTokenEqual(parsed.inviteToken, settings.inviteToken)) {
       throw new AppError(
         "INVITE_INVALID",
         "This invite link is no longer active. Please scan the latest QR code.",

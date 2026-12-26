@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import { AppError, handleApiError } from "@/lib/errors";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, safeTokenEqual } from "@/lib/rate-limit";
 import { getTodayIST } from "@/lib/dates";
 import { ensureSettings, okJson } from "@/lib/settings";
 import { getDb } from "@/db";
@@ -15,11 +15,11 @@ export async function GET(
   ctx: { params: Promise<{ inviteToken: string }> },
 ) {
   try {
-    await enforceRateLimit({ req, bucket: "public-apply-get", limit: 60, windowSeconds: 60 });
+    await enforceRateLimit({ req, bucket: "public-apply-get", limit: 15, windowSeconds: 60 });
     const { inviteToken } = await ctx.params;
     const settings = await ensureSettings();
 
-    if (!inviteToken || inviteToken !== settings.inviteToken) {
+    if (!safeTokenEqual(inviteToken, settings.inviteToken)) {
       throw new AppError(
         "INVITE_INVALID",
         "This invite link is no longer active. Please scan the latest QR code at the PG.",

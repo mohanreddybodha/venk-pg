@@ -1,5 +1,6 @@
 import { AppError } from "@/lib/errors";
 import { requireEnv } from "@/lib/env";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export interface AuthenticatedOwner {
   userId: string;
@@ -13,6 +14,7 @@ export interface AuthenticatedOwner {
  * Every `/api/owner/*` route handler MUST call `requireOwner(req)` as line 1.
  */
 export async function requireOwner(req: Request): Promise<AuthenticatedOwner> {
+  await enforceRateLimit({ req, bucket: "owner-api", limit: 90, windowSeconds: 60 });
   const allowedEmail = requireEnv("OWNER_ALLOWED_EMAIL").trim().toLowerCase();
   const authBaseUrl = requireEnv("NEON_AUTH_BASE_URL").replace(/\/$/, "");
 

@@ -113,6 +113,9 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
   // Smooth intro animation played EXACTLY ONCE on initial open (never re-runs or blinks)
   const [introPhase, setIntroPhase] = useState<"hold" | "dock" | "done">("hold");
   const introPlayedRef = useRef(false);
+  // Anti-bot: hidden honeypot field + form-open timestamp
+  const [website, setWebsite] = useState("");
+  const formOpenedAtRef = useRef<number>(Date.now());
 
   const loadForm = useCallback(async () => {
     setLoading(true);
@@ -507,6 +510,8 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
           idProofType,
           documents,
           termsAccepted: true,
+          website,
+          formOpenedAt: formOpenedAtRef.current,
         }),
       });
       setConfirmation({
@@ -1078,6 +1083,16 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                 )}
               </div>
               <PreviewRow label="ID Proof" value={idProofType.replace("_", " ")} />
+              <input
+                type="text"
+                name="website"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="pointer-events-none fixed -left-[9999px] h-0 w-0 opacity-0"
+              />
             </section>
 
             <section className="grid grid-cols-2 gap-2.5">

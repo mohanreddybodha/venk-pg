@@ -65,6 +65,9 @@ export const tenantApplicationSchema = z
     termsAccepted: z.literal(true, {
       message: "You must accept the PG Terms & Conditions to submit.",
     }),
+    // Anti-bot fields (optional for backwards compatibility with cached clients)
+    website: z.string().max(200).optional(),
+    formOpenedAt: z.number().int().positive().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.mobileNumber === data.emergencyContact) {

@@ -166,7 +166,12 @@ export function OwnerShell() {
         method: "POST",
         headers: { "content-type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ provider: "google", callbackURL }),
+        cache: "no-store",
+        body: JSON.stringify({
+          provider: "google",
+          callbackURL,
+          prompt: "select_account",
+        }),
       });
       const data = (await res.json().catch(() => null)) as {
         url?: string;
@@ -189,7 +194,16 @@ export function OwnerShell() {
       await fetch("/api/auth/sign-out", {
         method: "POST",
         credentials: "include",
+        cache: "no-store",
       });
+      if (typeof window !== "undefined") {
+        window.sessionStorage.clear();
+        for (const key of Object.keys(window.localStorage)) {
+          if (/auth|session|neon|token/i.test(key)) {
+            window.localStorage.removeItem(key);
+          }
+        }
+      }
       setBootstrap(null);
       setAuthState("signed_out");
       toast.success("Signed out.");
@@ -299,7 +313,7 @@ export function OwnerShell() {
           <button
             type="button"
             onClick={handleSignOut}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[var(--border)] text-sm font-medium hover:bg-[var(--surface-muted)]"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-red-500/35 bg-transparent text-sm font-semibold text-red-500 transition active:scale-[0.98]"
           >
             <LogOut className="h-4 w-4" />
             Sign Out

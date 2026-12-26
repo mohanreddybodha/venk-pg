@@ -53,6 +53,13 @@ export async function PATCH(
         400,
       );
     }
+    if (!head.validImage) {
+      throw new AppError(
+        "UPLOAD_INVALID",
+        "Only valid JPG or PNG images (max 10 MB) are accepted.",
+        400,
+      );
+    }
 
     const [existingDoc] = await db
       .select({ id: tenantDocuments.id, storageKey: tenantDocuments.storageKey })

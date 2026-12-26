@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { AppError, handleApiError } from "@/lib/errors";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { assertSameOrigin, enforceRateLimit, safeTokenEqual } from "@/lib/rate-limit";
 import { ensureSettings, okJson } from "@/lib/settings";
 import { verifyUploadedObject } from "@/lib/storage";
 import { sendNewApplicationEmail } from "@/lib/email";
@@ -8,16 +8,19 @@ import { tenantApplicationSchema } from "@/lib/validation/schemas";
 import { getPoolDb } from "@/db";
 import { beds, tenantDocuments, tenantStays } from "@/db/schema";
 
+const MIN_HUMAN_SUBMIT_MS = 4000;
+
 export async function POST(
   req: Request,
   ctx: { params: Promise<{ inviteToken: string }> },
 ) {
   try {
-    await enforceRateLimit({ req, bucket: "public-submit", limit: 10, windowSeconds: 60 });
+    assertSameOrigin(req);
+    await enforceRateLimit({ req, bucket: "public-submit", limit: 5, windowSeconds: 300 });
     const { inviteToken } = await ctx.params;
     const settings = await ensureSettings();
 
-    if (!inviteToken || inviteToken !== settings.inviteToken) {
+    if (!safeTokenEqual(inviteToken, settings.inviteToken)) {
       throw new AppError(
         "INVITE_INVALID",
         "This invite link is no longer active. Please scan the latest QR code at the PG.",
@@ -28,7 +31,23 @@ export async function POST(
     const body = await req.json();
     const parsed = tenantApplicationSchema.parse(body);
 
-    // Ensure every storage key is inside our controlled prefix and exists in private bucket
+    // Bot mitigation: honeypot field must stay empty
+    if (parsed.website && parsed.website.length > 0) {
+      throw new AppError("VALIDATION_ERROR", "Unable to submit application.", 400);
+    }
+    // Bot mitigation: reject implausibly fast automated submissions
+    if (
+      typeof parsed.formOpenedAt === "number" &&
+      Date.now() - parsed.formOpenedAt < MIN_HUMAN_SUBMIT_MS
+    ) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "Please review your details before submitting.",
+        400,
+      );
+    }
+
+    // Ensure every storage key is inside our controlled prefix and is a verified real image
     for (const doc of parsed.documents) {
       if (!doc.storageKey.startsWith("stays/uploads/")) {
         throw new AppError("UPLOAD_INVALID", "Invalid uploaded document reference.", 400);
@@ -38,6 +57,13 @@ export async function POST(
         throw new AppError(
           "UPLOAD_INVALID",
           "One or more uploaded images did not finish uploading. Please retry.",
+          400,
+        );
+      }
+      if (!head.validImage) {
+        throw new AppError(
+          "UPLOAD_INVALID",
+          "Only valid JPG or PNG images (max 10 MB) are accepted.",
           400,
         );
       }

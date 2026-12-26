@@ -72,8 +72,30 @@ export async function createPresignedGetUrl(storageKey: string): Promise<string>
   return getSignedUrl(client, command, { expiresIn: SIGNED_GET_TTL_SECONDS });
 }
 
+function isValidImageMagicBytes(bytes: Uint8Array): boolean {
+  if (bytes.length < 3) return false;
+  // JPEG: FF D8 FF
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export async function verifyUploadedObject(storageKey: string): Promise<{
   exists: boolean;
+  validImage: boolean;
   contentType?: string;
   contentLength?: number;
 }> {
@@ -86,13 +108,36 @@ export async function verifyUploadedObject(storageKey: string): Promise<{
         Key: storageKey,
       }),
     );
+
+    const contentLength = head.ContentLength ?? 0;
+    const contentType = head.ContentType?.toLowerCase();
+    const mimeAllowed =
+      !contentType || contentType === "image/jpeg" || contentType === "image/png";
+    const sizeAllowed = contentLength > 0 && contentLength <= MAX_UPLOAD_BYTES;
+
+    if (!mimeAllowed || !sizeAllowed) {
+      return { exists: true, validImage: false, contentType, contentLength };
+    }
+
+    // Verify real image magic bytes (prevents disguised HTML/SVG/scripts)
+    const slice = await client.send(
+      new GetObjectCommand({
+        Bucket: bucket,
+        Key: storageKey,
+        Range: "bytes=0-7",
+      }),
+    );
+    const headerBytes = slice.Body ? await slice.Body.transformToByteArray() : new Uint8Array();
+    const validImage = isValidImageMagicBytes(headerBytes);
+
     return {
       exists: true,
-      contentType: head.ContentType,
-      contentLength: head.ContentLength,
+      validImage,
+      contentType,
+      contentLength,
     };
   } catch {
-    return { exists: false };
+    return { exists: false, validImage: false };
   }
 }
 
