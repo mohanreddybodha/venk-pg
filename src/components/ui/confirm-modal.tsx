@@ -43,7 +43,7 @@ export function ConfirmModal({
             type="button"
             onClick={onClose}
             disabled={loading}
-            className="rounded-lg p-1 text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
+            className="rounded-full p-1.5 text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
             aria-label="Close dialog"
           >
             <X className="h-4 w-4" />

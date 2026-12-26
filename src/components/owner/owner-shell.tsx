@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson, ClientApiError } from "@/lib/api-client";
-import { QrShareModal } from "@/components/qr-share-modal";
+import { QrShareModal } from "@/components/ui/qr-share-modal";
 import { SettingsTab } from "./settings-tab";
 import { PropertyTab } from "./property-tab";
 import { TenantsTab } from "./tenants-tab";
@@ -332,7 +332,7 @@ export function OwnerShell() {
           <button
             type="submit"
             disabled={onboardingSaving}
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] transition hover:opacity-95 active:scale-[0.98] disabled:opacity-60"
           >
             {onboardingSaving && <Loader2 className="h-4 w-4 animate-spin" />}
             Continue

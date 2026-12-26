@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
-import { ConfirmModal } from "@/components/confirm-modal";
-import { BottomSheet } from "@/components/bottom-sheet";
-import { SlidingCapsule } from "@/components/sliding-capsule";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { SlidingCapsule } from "@/components/ui/sliding-capsule";
 
 interface BedItem {
   id: string;
@@ -452,7 +452,7 @@ export function PropertyTab() {
                     <button
                       type="button"
                       onClick={() => openAddRoom(floor.id)}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[var(--accent)] hover:bg-[var(--surface-muted)]"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--accent)] hover:bg-[var(--surface-muted)]"
                       aria-label={`Add room to ${floor.label}`}
                     >
                       <Plus className="h-4 w-4" />
@@ -561,7 +561,7 @@ export function PropertyTab() {
                             <button
                               type="button"
                               onClick={() => openEditRoom(room)}
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-[var(--fg-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--fg)]"
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--fg-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--fg)]"
                               aria-label={`Edit Room ${room.roomNumber}`}
                             >
                               <Pencil className="h-4 w-4" />

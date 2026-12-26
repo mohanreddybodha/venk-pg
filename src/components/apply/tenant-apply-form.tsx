@@ -15,8 +15,8 @@ import {
 import { toast } from "sonner";
 import { apiJson, ClientApiError } from "@/lib/api-client";
 import { nameSchema, indianMobileSchema, isoDateSchema } from "@/lib/validation/schemas";
-import { ThemedSelect } from "@/components/themed-select";
-import { SlidingCapsule } from "@/components/sliding-capsule";
+import { ThemedSelect } from "@/components/ui/themed-select";
+import { SlidingCapsule } from "@/components/ui/sliding-capsule";
 import { clearDraftBlobs, getDraftBlob, saveDraftBlob } from "@/lib/draft-db";
 import { SignaturePad } from "./signature-pad";
 
@@ -216,7 +216,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
     } finally {
       setDraftHydrated(true);
     }
-  }, [draftKey]);
+  }, [draftKey, inviteToken]);
 
   // Persist draft automatically whenever user edits any field, step, or uploads
   useEffect(() => {
@@ -1103,7 +1103,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                 setConflictModal(null);
                 setStep(kind === "ROOM_FULL" ? 2 : 1);
               }}
-              className="min-h-11 w-full rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)]"
+              className="min-h-11 w-full rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)]"
             >
               {conflictModal.kind === "DUPLICATE_MOBILE"
                 ? "Edit Mobile Number"

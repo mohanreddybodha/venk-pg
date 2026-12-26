@@ -41,10 +41,10 @@ function SolidMailIcon({ className = "h-4 w-4" }: { className?: string }) {
 }
 import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
-import { ConfirmModal } from "@/components/confirm-modal";
-import { BottomSheet } from "@/components/bottom-sheet";
-import { ThemedSelect } from "@/components/themed-select";
-import { SlidingCapsule } from "@/components/sliding-capsule";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { ThemedSelect } from "@/components/ui/themed-select";
+import { SlidingCapsule } from "@/components/ui/sliding-capsule";
 
 type StayStatus = "REQUESTED" | "ACTIVE" | "CHECKED_OUT";
 type PaymentStatus = "PAID" | "PENDING" | "OVERDUE" | "PARTIAL";
@@ -740,7 +740,7 @@ export function TenantsTab({
           type="button"
           onClick={openFilterSheet}
           aria-label="Filter tenants"
-          className={`absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl transition active:scale-95 ${
+          className={`absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full transition active:scale-95 ${
             hasActiveFilter
               ? "bg-emerald-500/20 text-emerald-700 ring-1 ring-emerald-500/40 dark:text-emerald-300"
               : "text-[var(--fg-muted)] hover:bg-[var(--surface-muted)]"
@@ -1007,7 +1007,7 @@ export function TenantsTab({
             <button
               type="button"
               onClick={applyFilters}
-              className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
+              className="min-h-11 flex-1 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] active:scale-[0.98]"
             >
               Apply Filters
             </button>

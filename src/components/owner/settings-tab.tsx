@@ -18,9 +18,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
-import { useTheme } from "@/components/theme-provider";
-import { ConfirmModal } from "@/components/confirm-modal";
-import { BottomSheet } from "@/components/bottom-sheet";
+import { useTheme } from "@/components/ui/theme-provider";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import type { OwnerSettings } from "./owner-types";
 
 interface SettingsTabProps {
