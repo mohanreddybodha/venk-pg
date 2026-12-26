@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 interface BottomSheetProps {
   open: boolean;
   title: string;
-  description?: string;
+  description?: ReactNode;
   headerPrefix?: ReactNode;
   onClose: () => void;
   children: ReactNode;
@@ -58,9 +58,9 @@ export function BottomSheet({
             <div className="min-w-0">
               <h2 className="truncate text-base font-semibold tracking-tight">{title}</h2>
               {description && (
-                <p className="mt-0.5 truncate text-xs text-[var(--fg-muted)]">
+                <div className="mt-0.5 truncate text-xs text-[var(--fg-muted)]">
                   {description}
-                </p>
+                </div>
               )}
             </div>
           </div>

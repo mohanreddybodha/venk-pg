@@ -207,7 +207,10 @@ export function TenantsTab({
   // Instant avatar preview from list item while full profile loads
   const [profileHeaderFallback, setProfileHeaderFallback] = useState<{
     fullName: string;
-    subtitle: string;
+    floorLabel: string;
+    roomNumber: string;
+    bedLabel: string | null;
+    status: StayStatus;
     avatarUrl: string | null;
   } | null>(null);
 
@@ -513,9 +516,10 @@ export function TenantsTab({
   const openProfile = async (item: TenantListItem) => {
     setProfileHeaderFallback({
       fullName: item.fullName,
-      subtitle: `${item.floorLabel} • Room ${item.roomNumber}${
-        item.bedLabel ? ` • ${item.bedLabel}` : ""
-      }`,
+      floorLabel: item.floorLabel,
+      roomNumber: item.roomNumber,
+      bedLabel: item.bedLabel,
+      status: item.status,
       avatarUrl: item.avatarUrl,
     });
     setProfileLoading(true);
@@ -985,8 +989,8 @@ export function TenantsTab({
             onChange={setDraftRoomType}
             options={[
               { id: "ALL", label: "All" },
-              { id: "AC", label: "AC" },
-              { id: "NON_AC", label: "Non-AC" },
+              { id: "AC", label: "AC", icon: <Snowflake className="h-3.5 w-3.5" /> },
+              { id: "NON_AC", label: "Non-AC", icon: <Wind className="h-3.5 w-3.5" /> },
             ]}
           />
           <ChipRow
@@ -1003,7 +1007,7 @@ export function TenantsTab({
             <button
               type="button"
               onClick={clearFilters}
-              className="min-h-11 rounded-xl border border-[var(--border)] px-4 text-sm font-medium hover:bg-[var(--surface-muted)]"
+              className="min-h-11 rounded-full border border-[var(--border)] px-5 text-sm font-medium transition hover:bg-[var(--surface-muted)] active:scale-95"
             >
               Clear
             </button>
@@ -1022,13 +1026,25 @@ export function TenantsTab({
       <BottomSheet
         open={Boolean(selectedProfile || profileLoading)}
         title={selectedProfile?.fullName ?? profileHeaderFallback?.fullName ?? "Tenant Profile"}
-        description={
-          selectedProfile
-            ? `${selectedProfile.floorLabel} • Room ${selectedProfile.roomNumber}${
-                selectedProfile.bedLabel ? ` • ${selectedProfile.bedLabel}` : ""
-              }`
-            : profileHeaderFallback?.subtitle
-        }
+        description={(() => {
+          const info = selectedProfile ?? profileHeaderFallback;
+          if (!info) return undefined;
+          return (
+            <span className="inline-flex flex-wrap items-center gap-2 text-xs text-[var(--fg-muted)]">
+              <span>{info.floorLabel}</span>
+              <span className="inline-flex items-center gap-1 font-medium text-[var(--fg)] tabular-nums">
+                <DoorOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
+                Room {info.roomNumber}
+              </span>
+              {info.status === "ACTIVE" && info.bedLabel && (
+                <span className="inline-flex items-center gap-1 font-medium text-[var(--fg)] tabular-nums">
+                  <BedDouble className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  {info.bedLabel}
+                </span>
+              )}
+            </span>
+          );
+        })()}
         headerPrefix={(() => {
           const photo =
             selectedProfile?.documents.find((d) => d.docKind === "PHOTO")?.url ??
@@ -1628,7 +1644,7 @@ function ChipRow({
   label: string;
   value: string;
   onChange: (next: string) => void;
-  options: Array<{ id: string; label: string }>;
+  options: Array<{ id: string; label: string; icon?: React.ReactNode }>;
 }) {
   return (
     <div className="space-y-1.5">
@@ -1642,12 +1658,13 @@ function ChipRow({
               type="button"
               onClick={() => onChange(o.id)}
               aria-pressed={active}
-              className={`min-h-9 rounded-full px-3.5 font-medium transition ${
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 font-medium transition ${
                 active
                   ? "bg-[var(--accent)] text-[var(--accent-fg)]"
                   : "bg-[var(--surface-muted)] text-[var(--fg-muted)]"
               }`}
             >
+              {o.icon}
               {o.label}
             </button>
           );

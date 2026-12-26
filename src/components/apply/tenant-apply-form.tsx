@@ -8,9 +8,12 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  DoorOpen,
   Loader2,
   Pencil,
+  Snowflake,
   Upload,
+  Wind,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson, ClientApiError } from "@/lib/api-client";
@@ -799,9 +802,36 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                     options={(selectedFloor?.rooms ?? []).map((room) => ({
                       value: room.id,
                       label: `Room ${room.roomNumber}`,
-                      subtitle: `${room.roomType === "AC" ? "AC" : "Non-AC"} • ${formatInr(
+                      labelNode: (
+                        <span className="inline-flex items-center gap-1.5">
+                          <DoorOpen className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                          <span>Room {room.roomNumber}</span>
+                        </span>
+                      ),
+                      subtitle: `${room.roomType === "AC" ? "AC" : "Non-AC"} ${formatInr(
                         room.effectivePrice,
                       )}/mo`,
+                      subtitleNode: (
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 font-medium ${
+                              room.roomType === "AC"
+                                ? "text-sky-500 dark:text-sky-400"
+                                : "text-[var(--fg-muted)]"
+                            }`}
+                          >
+                            {room.roomType === "AC" ? (
+                              <Snowflake className="h-3 w-3" />
+                            ) : (
+                              <Wind className="h-3 w-3" />
+                            )}
+                            {room.roomType === "AC" ? "AC" : "Non-AC"}
+                          </span>
+                          <span className="font-medium text-[var(--fg)]">
+                            {formatInr(room.effectivePrice)}/mo
+                          </span>
+                        </span>
+                      ),
                       badge: room.isReservedFull
                         ? "Reserved"
                         : room.isFull
@@ -1016,14 +1046,37 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
               <PreviewRow label="Date of Birth" value={dob} mono />
               <PreviewRow label="Working Location" value={workingLocation} />
               <PreviewRow label="Home Address" value={homeAddress} />
-              <PreviewRow
-                label="Selected Room"
-                value={
-                  selectedRoom
-                    ? `${selectedRoom.floorLabel} • Room ${selectedRoom.roomNumber} (${selectedRoom.roomType === "AC" ? "AC" : "Non-AC"}, ${formatInr(selectedRoom.effectivePrice)}/mo)`
-                    : "—"
-                }
-              />
+              <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] pb-2">
+                <span className="shrink-0 text-xs text-[var(--fg-muted)]">Selected Room</span>
+                {selectedRoom ? (
+                  <span className="flex flex-wrap items-center justify-end gap-1.5 text-right text-xs font-medium">
+                    <span>{selectedRoom.floorLabel}</span>
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                      <DoorOpen className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      Room {selectedRoom.roomNumber}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 ${
+                        selectedRoom.roomType === "AC"
+                          ? "text-sky-500 dark:text-sky-400"
+                          : "text-[var(--fg-muted)]"
+                      }`}
+                    >
+                      {selectedRoom.roomType === "AC" ? (
+                        <Snowflake className="h-3 w-3" />
+                      ) : (
+                        <Wind className="h-3 w-3" />
+                      )}
+                      {selectedRoom.roomType === "AC" ? "AC" : "Non-AC"}
+                    </span>
+                    <span className="tabular-nums">
+                      {formatInr(selectedRoom.effectivePrice)}/mo
+                    </span>
+                  </span>
+                ) : (
+                  <span className="font-medium">—</span>
+                )}
+              </div>
               <PreviewRow label="ID Proof" value={idProofType.replace("_", " ")} />
             </section>
 

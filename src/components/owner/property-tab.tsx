@@ -443,9 +443,15 @@ export function PropertyTab() {
                     <span className="truncate text-[15px] font-semibold">
                       {floor.label}
                     </span>
-                    <span className="shrink-0 text-xs tabular-nums text-[var(--fg-muted)]">
-                      {floor.totalRooms} {floor.totalRooms === 1 ? "room" : "rooms"} •{" "}
-                      {floor.vacantBeds} vacant
+                    <span className="inline-flex shrink-0 items-center gap-2 text-xs tabular-nums text-[var(--fg-muted)]">
+                      <span className="inline-flex items-center gap-1">
+                        <DoorOpen className="h-3 w-3 text-[var(--accent)]" />
+                        {floor.totalRooms}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <BedDouble className="h-3 w-3 text-[var(--accent)]" />
+                        {floor.vacantBeds} open
+                      </span>
                     </span>
                   </button>
 

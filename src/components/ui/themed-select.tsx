@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { BottomSheet } from "./bottom-sheet";
 
 export interface ThemedSelectOption {
   value: string;
   label: string;
+  labelNode?: ReactNode;
   subtitle?: string;
+  subtitleNode?: ReactNode;
   badge?: string;
   badgeTone?: "neutral" | "success" | "danger";
   disabled?: boolean;
@@ -99,13 +101,13 @@ export function ThemedSelect({
                   }`}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium tabular-nums">
-                      {opt.label}
-                    </p>
-                    {opt.subtitle && (
-                      <p className="truncate text-xs tabular-nums text-[var(--fg-muted)]">
-                        {opt.subtitle}
-                      </p>
+                    <div className="truncate text-sm font-medium tabular-nums">
+                      {opt.labelNode ?? opt.label}
+                    </div>
+                    {(opt.subtitleNode || opt.subtitle) && (
+                      <div className="mt-0.5 truncate text-xs tabular-nums text-[var(--fg-muted)]">
+                        {opt.subtitleNode ?? opt.subtitle}
+                      </div>
                     )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
