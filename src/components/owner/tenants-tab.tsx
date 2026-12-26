@@ -7,9 +7,7 @@ import {
   Check,
   DoorOpen,
   Loader2,
-  Mail,
   Pencil,
-  Phone,
   QrCode,
   Save,
   Search,
@@ -19,6 +17,28 @@ import {
   Users,
   Wind,
 } from "lucide-react";
+
+/** Open-source Heroicons-style solid filled Phone & Mail SVGs */
+function SolidPhoneIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path
+        fillRule="evenodd"
+        d="M1.5 4.5a3 3 0 0 1 3-3h1.372c.86 0 1.61.586 1.819 1.42l1.105 4.423a1.875 1.875 0 0 1-.694 1.955l-1.293.97c-.135.101-.164.249-.126.352a11.285 11.285 0 0 0 6.697 6.697c.103.038.25.009.352-.126l.97-1.293a1.875 1.875 0 0 1 1.955-.694l4.423 1.105c.834.209 1.42.959 1.42 1.82V19.5a3 3 0 0 1-3 3h-2.25C8.552 22.5 1.5 15.448 1.5 6.75V4.5Z"
+        clipRule="evenodd"
+      />
+    </svg>
+  );
+}
+
+function SolidMailIcon({ className = "h-4 w-4" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M1.5 8.67v8.58a3 3 0 0 0 3 3h15a3 3 0 0 0 3-3V8.67l-8.928 5.493a3 3 0 0 1-3.144 0L1.5 8.67Z" />
+      <path d="M22.5 6.908V6.75a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3v.158l9.714 5.978a1.5 1.5 0 0 0 1.572 0L22.5 6.908Z" />
+    </svg>
+  );
+}
 import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
 import { ConfirmModal } from "@/components/confirm-modal";
@@ -843,9 +863,9 @@ export function TenantsTab({
                   <a
                     href={`tel:${t.mobileNumber}`}
                     aria-label={`Call ${t.fullName}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-white text-emerald-600 transition active:scale-95"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-emerald-600 shadow-xs transition active:scale-95"
                   >
-                    <Phone className="h-4 w-4" />
+                    <SolidPhoneIcon className="h-4 w-4" />
                   </a>
                   {t.status !== "CHECKED_OUT" && (
                     <span className="text-[11px] font-medium tabular-nums text-[var(--fg-muted)]">
@@ -1043,14 +1063,14 @@ export function TenantsTab({
                   href={`tel:${selectedProfile.mobileNumber}`}
                   className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] text-xs font-medium"
                 >
-                  <Phone className="h-3.5 w-3.5" />
+                  <SolidPhoneIcon className="h-4 w-4 text-emerald-500" />
                   Call
                 </a>
                 <a
                   href={`mailto:${selectedProfile.email}`}
                   className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] text-xs font-medium"
                 >
-                  <Mail className="h-3.5 w-3.5" />
+                  <SolidMailIcon className="h-4 w-4 text-[var(--accent)]" />
                   Email
                 </a>
               </div>
@@ -1092,37 +1112,40 @@ export function TenantsTab({
                       key={doc.docKind}
                       className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg)]"
                     >
-                      <div className="relative">
-                        <button
-                          type="button"
-                          onClick={() => doc.url && setLightboxUrl(doc.url)}
-                          className="block w-full"
-                          aria-label={`View ${doc.docKind.replace("_", " ")}`}
-                        >
-                          {doc.url ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={doc.url}
-                              alt={doc.docKind}
-                              className="h-28 w-full bg-white object-contain"
-                            />
-                          ) : (
-                            <div className="flex h-28 items-center justify-center text-xs text-[var(--fg-muted)]">
-                              Unavailable
-                            </div>
-                          )}
-                        </button>
+                      <button
+                        type="button"
+                        onClick={() => doc.url && setLightboxUrl(doc.url)}
+                        className="block w-full"
+                        aria-label={`View ${doc.docKind.replace("_", " ")}`}
+                      >
+                        {doc.url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={doc.url}
+                            alt={doc.docKind}
+                            className="h-28 w-full bg-white object-contain"
+                          />
+                        ) : (
+                          <div className="flex h-28 items-center justify-center text-xs text-[var(--fg-muted)]">
+                            Unavailable
+                          </div>
+                        )}
+                      </button>
 
-                        {/* Pencil button at bottom-right to replace image from gallery/camera */}
+                      {/* Bottom row: Document label on left, pencil edit button on right */}
+                      <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] px-2.5 py-1.5">
+                        <span className="truncate text-xs font-medium text-[var(--fg-muted)]">
+                          {doc.docKind.replace("_", " ")}
+                        </span>
                         <label
-                          className="absolute right-1.5 bottom-1.5 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)]/95 text-[var(--fg)] shadow-sm backdrop-blur-xs transition active:scale-90"
+                          className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)] transition active:scale-90"
                           title={`Change ${doc.docKind.replace("_", " ")}`}
                           aria-label={`Change ${doc.docKind.replace("_", " ")}`}
                         >
                           {isReplacing ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" />
                           ) : (
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-3 w-3" />
                           )}
                           <input
                             type="file"
@@ -1137,9 +1160,6 @@ export function TenantsTab({
                           />
                         </label>
                       </div>
-                      <p className="px-2 py-1.5 text-center text-xs font-medium text-[var(--fg-muted)]">
-                        {doc.docKind.replace("_", " ")}
-                      </p>
                     </div>
                   );
                 })}
@@ -1155,7 +1175,7 @@ export function TenantsTab({
                         fullName: selectedProfile.fullName,
                       })
                     }
-                    className="min-h-11 rounded-xl border border-red-500/40 px-4 text-xs font-semibold text-red-500"
+                    className="min-h-11 rounded-full border border-red-500/35 bg-transparent px-5 text-xs font-semibold text-red-500"
                   >
                     Reject
                   </button>
@@ -1168,7 +1188,7 @@ export function TenantsTab({
                         requestedRoomId: selectedProfile.requestedRoomId,
                       })
                     }
-                    className="min-h-11 flex-1 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+                    className="min-h-11 flex-1 rounded-full bg-[var(--accent)] px-5 text-xs font-semibold text-[var(--accent-fg)]"
                   >
                     Accept &amp; Assign Bed
                   </button>
