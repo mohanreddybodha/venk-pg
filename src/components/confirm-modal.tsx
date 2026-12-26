@@ -67,9 +67,9 @@ export function ConfirmModal({
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition disabled:opacity-60 ${
               danger
-                ? "bg-red-600 text-white hover:bg-red-700"
+                ? "border border-red-500/35 bg-transparent text-red-500 hover:bg-transparent"
                 : "bg-[var(--accent)] text-[var(--accent-fg)] hover:opacity-95"
             }`}
           >

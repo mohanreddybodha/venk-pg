@@ -496,10 +496,10 @@ export function PropertyTab() {
                               </span>
                               {room.isFull ? (
                                 <span
-                                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                  className={`text-xs font-semibold ${
                                     (room.reservedBeds ?? 0) > 0 && room.occupiedBeds < room.totalBeds
-                                      ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                      : "bg-red-500/15 text-red-500"
+                                      ? "text-amber-500"
+                                      : "text-red-500"
                                   }`}
                                 >
                                   {(room.reservedBeds ?? 0) > 0 && room.occupiedBeds < room.totalBeds
@@ -507,13 +507,13 @@ export function PropertyTab() {
                                     : "Full"}
                                 </span>
                               ) : (
-                                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                                <span className="text-xs font-semibold text-emerald-500">
                                   {room.vacantBeds} open
                                 </span>
                               )}
                               {(room.reservedBeds ?? 0) > 0 && !room.isFull && (
-                                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
-                                  {room.reservedBeds} reserved
+                                <span className="text-xs font-semibold text-amber-500">
+                                  • {room.reservedBeds} reserved
                                 </span>
                               )}
                             </div>

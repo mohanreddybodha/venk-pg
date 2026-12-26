@@ -825,10 +825,8 @@ export function TenantsTab({
                         </span>
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
-                          t.roomType === "AC"
-                            ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
-                            : "bg-slate-500/15 text-slate-600 dark:text-slate-300"
+                        className={`inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-white px-1.5 py-0.5 text-[11px] font-semibold ${
+                          t.roomType === "AC" ? "text-sky-600" : "text-slate-700"
                         }`}
                       >
                         {t.roomType === "AC" ? (
@@ -842,12 +840,12 @@ export function TenantsTab({
                   </div>
                 </button>
 
-                {/* Right end: Direct Call Icon + Elapsed Time / Joined Date */}
+                {/* Right end: Direct Call Icon (crisp white surface) + Elapsed Time / Joined Date */}
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <a
                     href={`tel:${t.mobileNumber}`}
                     aria-label={`Call ${t.fullName}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 transition hover:bg-emerald-500/25 active:scale-95 dark:text-emerald-400"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-white text-emerald-600 transition active:scale-95"
                   >
                     <Phone className="h-4 w-4" />
                   </a>
@@ -869,7 +867,7 @@ export function TenantsTab({
                   <button
                     type="button"
                     onClick={() => setRejectTarget({ id: t.id, fullName: t.fullName })}
-                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-4 text-xs font-semibold text-red-600 transition hover:bg-red-500/20 active:scale-95 dark:text-red-400"
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-red-500/35 bg-transparent px-4 text-xs font-semibold text-red-500 transition active:scale-95"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Reject
@@ -912,10 +910,10 @@ export function TenantsTab({
                         sheetTitle={`Payment — ${t.fullName}`}
                         value={t.paymentStatus}
                         options={[
-                          { value: "PAID", label: "Paid", badge: "Paid", badgeTone: "success" },
-                          { value: "PENDING", label: "Pending", badge: "Pending", badgeTone: "neutral" },
-                          { value: "OVERDUE", label: "Overdue", badge: "Overdue", badgeTone: "danger" },
-                          { value: "PARTIAL", label: "Partial", badge: "Partial", badgeTone: "neutral" },
+                          { value: "PAID", label: "Paid" },
+                          { value: "PENDING", label: "Pending" },
+                          { value: "OVERDUE", label: "Overdue" },
+                          { value: "PARTIAL", label: "Partial" },
                         ]}
                         onChange={(next) => void handleUpdatePayment(t.id, next as PaymentStatus)}
                       />
@@ -932,7 +930,7 @@ export function TenantsTab({
                         bedLabel: t.bedLabel,
                       })
                     }
-                    className="min-h-10 rounded-full border border-red-500/30 bg-red-500/12 px-4 text-xs font-semibold text-red-600 transition hover:bg-red-500/20 active:scale-95 dark:text-red-400"
+                    className="min-h-10 rounded-full border border-red-500/35 bg-transparent px-4 text-xs font-semibold text-red-500 transition active:scale-95"
                   >
                     Check Out
                   </button>
@@ -1215,7 +1213,7 @@ export function TenantsTab({
                             bedLabel: selectedProfile.bedLabel,
                           })
                         }
-                        className="min-h-11 flex-1 rounded-full bg-red-600 text-sm font-semibold text-white"
+                        className="min-h-11 flex-1 rounded-full border border-red-500/35 bg-transparent text-sm font-semibold text-red-500"
                       >
                         Check Out
                       </button>
@@ -1243,44 +1241,57 @@ export function TenantsTab({
         </div>
       )}
 
-      {/* Accept & Assign Bed Bottom Sheet */}
+      {/* Accept & Assign Bed — Single clean sheet with inline selectable beds (no nested dropdown overlap) */}
       <BottomSheet
         open={Boolean(acceptTarget)}
-        title={`Assign Bed`}
+        title="Assign Bed"
         description={
           acceptTarget ? `Select a vacant bed for ${acceptTarget.fullName}.` : undefined
         }
         onClose={() => setAcceptTarget(null)}
-        maxWidthClass="max-w-sm"
+        maxWidthClass="max-w-md"
       >
         <div className="space-y-4">
           {vacantBeds.length === 0 ? (
-            <p className="text-sm text-amber-600 dark:text-amber-400">
+            <p className="py-4 text-center text-sm text-amber-500">
               No vacant beds available right now. Check out a tenant or add a room first.
             </p>
           ) : (
-            <ThemedSelect
-              label="Vacant Bed"
-              placeholder="Choose a bed"
-              sheetTitle="Select Vacant Bed"
-              value={chosenBedId}
-              options={vacantBeds.map((opt) => ({
-                value: opt.bedId,
-                label: `Room ${opt.roomNumber} • ${opt.bedLabel}`,
-                subtitle: `${opt.floorLabel} • ${opt.roomType === "AC" ? "AC" : "Non-AC"} • ${formatInr(
-                  opt.effectivePrice,
-                )}/mo`,
-                badge: "Open",
-                badgeTone: "success",
-              }))}
-              onChange={setChosenBedId}
-            />
+            <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)]">
+              {vacantBeds.map((opt) => {
+                const selected = opt.bedId === chosenBedId;
+                return (
+                  <button
+                    key={opt.bedId}
+                    type="button"
+                    onClick={() => setChosenBedId(opt.bedId)}
+                    className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition ${
+                      selected ? "bg-[var(--accent)]/12" : "hover:bg-[var(--surface-muted)]"
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold tabular-nums">
+                        Room {opt.roomNumber} • {opt.bedLabel}
+                      </p>
+                      <p className="truncate text-xs tabular-nums text-[var(--fg-muted)]">
+                        {opt.floorLabel} • {opt.roomType === "AC" ? "AC" : "Non-AC"} •{" "}
+                        {formatInr(opt.effectivePrice)}/mo
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-xs font-semibold text-emerald-500">Open</span>
+                      {selected && <Check className="h-4 w-4 text-[var(--accent)]" />}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           )}
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setAcceptTarget(null)}
-              className="min-h-11 rounded-xl border border-[var(--border)] px-4 text-sm font-medium"
+              className="min-h-11 rounded-full border border-[var(--border)] px-5 text-sm font-medium"
             >
               Cancel
             </button>
@@ -1288,7 +1299,7 @@ export function TenantsTab({
               type="button"
               onClick={handleConfirmAccept}
               disabled={acceptLoading || vacantBeds.length === 0}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
             >
               {acceptLoading && <Loader2 className="h-4 w-4 animate-spin" />}
               Confirm Active

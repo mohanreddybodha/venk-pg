@@ -233,7 +233,7 @@ export function SettingsTab({
           <button
             type="button"
             onClick={() => setConfirmRegen(true)}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-red-500/40 text-xs font-medium text-red-500 hover:bg-red-500/10"
+            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-red-500/35 bg-transparent text-xs font-semibold text-red-500 transition active:scale-95"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Reset
@@ -268,7 +268,7 @@ export function SettingsTab({
         <button
           type="button"
           onClick={() => setConfirmSignOut(true)}
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border)] px-3 text-xs font-medium hover:bg-[var(--surface-muted)]"
+          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-red-500/35 bg-transparent px-3.5 text-xs font-semibold text-red-500 transition active:scale-95"
         >
           <LogOut className="h-3.5 w-3.5" />
           Sign Out
