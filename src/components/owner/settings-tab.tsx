@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  Check,
   ChevronRight,
   Copy,
   FileText,
@@ -55,6 +56,7 @@ export function SettingsTab({
   const [confirmRegen, setConfirmRegen] = useState(false);
   const [regenLoading, setRegenLoading] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const savePartial = async (
     payload: Partial<{
@@ -101,7 +103,9 @@ export function SettingsTab({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
       toast.success("Invite link copied.");
+      setTimeout(() => setCopied(false), 3000);
     } catch {
       toast.error("Could not copy link.");
     }
@@ -217,10 +221,14 @@ export function SettingsTab({
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] text-xs font-medium hover:bg-[var(--surface-muted)]"
+            className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border text-xs font-medium transition ${
+              copied
+                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                : "border-[var(--border)] hover:bg-[var(--surface-muted)]"
+            }`}
           >
-            <Copy className="h-3.5 w-3.5" />
-            Copy
+            {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? "Copied" : "Copy"}
           </button>
           <button
             type="button"

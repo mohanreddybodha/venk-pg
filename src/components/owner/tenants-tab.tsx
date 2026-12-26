@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import imageCompression from "browser-image-compression";
 import {
   Check,
+  DoorOpen,
   Loader2,
   Mail,
   Pencil,
@@ -12,8 +13,10 @@ import {
   Save,
   Search,
   SlidersHorizontal,
+  Snowflake,
   Trash2,
   Users,
+  Wind,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
@@ -112,6 +115,26 @@ function initialsOf(name: string): string {
 
 function formatInr(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
+}
+
+function formatTimeAgo(isoDate: string): string {
+  const diffMs = Date.now() - new Date(isoDate).getTime();
+  const mins = Math.max(0, Math.floor(diffMs / 60000));
+  if (mins < 1) return "Just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days === 1) return "1 day ago";
+  if (days < 30) return `${days} days ago`;
+  const months = Math.floor(days / 30);
+  return months === 1 ? "1 mo ago" : `${months} mos ago`;
+}
+
+function formatShortDate(dateStr: string): string {
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 }
 
 export function TenantsTab({
@@ -769,63 +792,84 @@ export function TenantsTab({
               key={t.id}
               className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] transition"
             >
-              {/* Primary tappable summary area — strong F-pattern hierarchy using full card width */}
-              <button
-                type="button"
-                onClick={() => void openProfile(t)}
-                className="flex w-full items-center gap-3.5 px-4 pt-4 pb-3.5 text-left active:bg-[var(--surface-muted)]/50"
-              >
-                {t.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={t.avatarUrl}
-                    alt={t.fullName}
-                    className="h-12 w-12 shrink-0 rounded-full border border-[var(--border)] object-cover"
-                  />
-                ) : (
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-sm font-bold text-[var(--accent)]">
-                    {initialsOf(t.fullName)}
-                  </div>
-                )}
+              {/* Primary row: Avatar | Name + Room/Floor/AC icons | Call icon + Time/Date */}
+              <div className="flex items-center gap-3 px-4 pt-4 pb-3.5">
+                <button
+                  type="button"
+                  onClick={() => void openProfile(t)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  {t.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={t.avatarUrl}
+                      alt={t.fullName}
+                      className="h-12 w-12 shrink-0 rounded-full border border-[var(--border)] object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/15 text-sm font-bold text-[var(--accent)]">
+                      {initialsOf(t.fullName)}
+                    </div>
+                  )}
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1 space-y-1.5">
                     <p className="truncate text-[15px] font-semibold tracking-tight text-[var(--fg)]">
                       {t.fullName}
                     </p>
-                    {t.status === "ACTIVE" ? (
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="inline-flex items-center gap-1 font-medium text-[var(--fg-muted)]">
+                        <DoorOpen className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                        <span className="tabular-nums">
+                          {t.floorLabel} • {t.roomNumber}
+                          {t.status === "ACTIVE" && t.bedLabel ? ` • ${t.bedLabel}` : ""}
+                        </span>
+                      </span>
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          PAYMENT_STYLES[t.paymentStatus]
+                        className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                          t.roomType === "AC"
+                            ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
+                            : "bg-slate-500/15 text-slate-600 dark:text-slate-300"
                         }`}
                       >
-                        {PAYMENT_LABELS[t.paymentStatus]}
+                        {t.roomType === "AC" ? (
+                          <Snowflake className="h-3 w-3" />
+                        ) : (
+                          <Wind className="h-3 w-3" />
+                        )}
+                        {t.roomType === "AC" ? "AC" : "Non-AC"}
                       </span>
-                    ) : (
-                      <span className="shrink-0 rounded-full bg-[var(--surface-muted)] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--fg-muted)]">
-                        Room {t.roomNumber}
-                      </span>
-                    )}
+                    </div>
                   </div>
+                </button>
 
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-[var(--fg-muted)]">
-                    <span className="truncate tabular-nums">
-                      {t.status === "ACTIVE"
-                        ? `Room ${t.roomNumber}${t.bedLabel ? ` • ${t.bedLabel}` : ""} • ${t.roomType === "AC" ? "AC" : "Non-AC"}`
-                        : `${t.roomType === "AC" ? "AC" : "Non-AC"}${t.monthlyRentSnapshot ? ` • ${formatInr(t.monthlyRentSnapshot)}/mo` : ""}`}
-                    </span>
-                    <span className="shrink-0 tabular-nums">{t.mobileNumber}</span>
-                  </div>
+                {/* Right end: Direct Call Icon + Elapsed Time / Joined Date */}
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <a
+                    href={`tel:${t.mobileNumber}`}
+                    aria-label={`Call ${t.fullName}`}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 transition hover:bg-emerald-500/25 active:scale-95 dark:text-emerald-400"
+                  >
+                    <Phone className="h-4 w-4" />
+                  </a>
+                  <span className="text-[11px] font-medium tabular-nums text-[var(--fg-muted)]">
+                    {t.status === "REQUESTED"
+                      ? formatTimeAgo(t.createdAt)
+                      : t.status === "ACTIVE"
+                        ? formatShortDate(t.joiningDate)
+                        : t.checkedOutAt
+                          ? `Out ${formatShortDate(t.checkedOutAt)}`
+                          : "Out"}
+                  </span>
                 </div>
-              </button>
+              </div>
 
-              {/* Status-specific footer bar spanning edge-to-edge */}
+              {/* Status-specific action footer */}
               {t.status === "REQUESTED" && (
                 <div className="flex items-center gap-2 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2.5">
                   <button
                     type="button"
                     onClick={() => setRejectTarget({ id: t.id, fullName: t.fullName })}
-                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 text-xs font-medium text-[var(--fg-muted)] transition hover:border-red-500/40 hover:text-red-500 active:scale-95"
+                    className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-red-500/35 bg-red-500/10 px-4 text-xs font-semibold text-red-600 transition hover:bg-red-500/20 active:scale-95 dark:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Reject
@@ -849,19 +893,33 @@ export function TenantsTab({
 
               {t.status === "ACTIVE" && (
                 <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2.5">
-                  <div className="w-40">
-                    <ThemedSelect
-                      label=""
-                      sheetTitle={`Payment — ${t.fullName}`}
-                      value={t.paymentStatus}
-                      options={[
-                        { value: "PAID", label: "Paid", badge: "Paid", badgeTone: "success" },
-                        { value: "PENDING", label: "Pending", badge: "Pending", badgeTone: "neutral" },
-                        { value: "OVERDUE", label: "Overdue", badge: "Overdue", badgeTone: "danger" },
-                        { value: "PARTIAL", label: "Partial", badge: "Partial", badgeTone: "neutral" },
-                      ]}
-                      onChange={(next) => void handleUpdatePayment(t.id, next as PaymentStatus)}
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${
+                        t.paymentStatus === "PAID"
+                          ? "bg-emerald-500"
+                          : t.paymentStatus === "OVERDUE"
+                            ? "bg-red-500"
+                            : t.paymentStatus === "PARTIAL"
+                              ? "bg-sky-500"
+                              : "bg-amber-500"
+                      }`}
+                      aria-hidden="true"
                     />
+                    <div className="w-36">
+                      <ThemedSelect
+                        label=""
+                        sheetTitle={`Payment — ${t.fullName}`}
+                        value={t.paymentStatus}
+                        options={[
+                          { value: "PAID", label: "Paid", badge: "Paid", badgeTone: "success" },
+                          { value: "PENDING", label: "Pending", badge: "Pending", badgeTone: "neutral" },
+                          { value: "OVERDUE", label: "Overdue", badge: "Overdue", badgeTone: "danger" },
+                          { value: "PARTIAL", label: "Partial", badge: "Partial", badgeTone: "neutral" },
+                        ]}
+                        onChange={(next) => void handleUpdatePayment(t.id, next as PaymentStatus)}
+                      />
+                    </div>
                   </div>
 
                   <button
@@ -874,7 +932,7 @@ export function TenantsTab({
                         bedLabel: t.bedLabel,
                       })
                     }
-                    className="min-h-10 rounded-full bg-red-500/12 px-4 text-xs font-semibold text-red-600 transition hover:bg-red-500/20 active:scale-95 dark:text-red-400"
+                    className="min-h-10 rounded-full border border-red-500/30 bg-red-500/12 px-4 text-xs font-semibold text-red-600 transition hover:bg-red-500/20 active:scale-95 dark:text-red-400"
                   >
                     Check Out
                   </button>
@@ -883,11 +941,11 @@ export function TenantsTab({
 
               {t.status === "CHECKED_OUT" && (
                 <div className="flex items-center justify-between gap-2 border-t border-[var(--border)] bg-[var(--bg)]/40 px-4 py-2 text-[11px] tabular-nums text-[var(--fg-muted)]">
-                  <span>Joined {t.joiningDate}</span>
-                  <span>
-                    {t.checkedOutAt
-                      ? `Out ${new Date(t.checkedOutAt).toLocaleDateString("en-IN")}`
-                      : "Checked Out"}
+                  <span>Joined {formatShortDate(t.joiningDate)}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 font-semibold ${PAYMENT_STYLES[t.paymentStatus]}`}
+                  >
+                    {PAYMENT_LABELS[t.paymentStatus]}
                   </span>
                 </div>
               )}
@@ -1201,22 +1259,22 @@ export function TenantsTab({
               No vacant beds available right now. Check out a tenant or add a room first.
             </p>
           ) : (
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-[var(--fg-muted)]">Vacant Bed</span>
-              <select
-                value={chosenBedId}
-                onChange={(e) => setChosenBedId(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 text-sm outline-none focus-visible:border-[var(--accent)]"
-              >
-                {vacantBeds.map((opt) => (
-                  <option key={opt.bedId} value={opt.bedId}>
-                    {opt.floorLabel} • Room {opt.roomNumber} ({opt.bedLabel}) —{" "}
-                    {opt.roomType === "AC" ? "AC" : "Non-AC"}{" "}
-                    {formatInr(opt.effectivePrice)}/mo
-                  </option>
-                ))}
-              </select>
-            </label>
+            <ThemedSelect
+              label="Vacant Bed"
+              placeholder="Choose a bed"
+              sheetTitle="Select Vacant Bed"
+              value={chosenBedId}
+              options={vacantBeds.map((opt) => ({
+                value: opt.bedId,
+                label: `Room ${opt.roomNumber} • ${opt.bedLabel}`,
+                subtitle: `${opt.floorLabel} • ${opt.roomType === "AC" ? "AC" : "Non-AC"} • ${formatInr(
+                  opt.effectivePrice,
+                )}/mo`,
+                badge: "Open",
+                badgeTone: "success",
+              }))}
+              onChange={setChosenBedId}
+            />
           )}
           <div className="flex gap-2">
             <button

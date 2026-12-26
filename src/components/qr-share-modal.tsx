@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Copy, Download, Share2, X } from "lucide-react";
+import { Check, Copy, Download, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 
 interface QrShareModalProps {
@@ -14,6 +14,7 @@ interface QrShareModalProps {
 
 export function QrShareModal({ open, pgName, inviteUrl, onClose }: QrShareModalProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open || !inviteUrl) return;
@@ -40,7 +41,9 @@ export function QrShareModal({ open, pgName, inviteUrl, onClose }: QrShareModalP
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
       toast.success("Invite link copied to clipboard.");
+      setTimeout(() => setCopied(false), 3000);
     } catch {
       toast.error("Could not copy link. Please copy it manually.");
     }
@@ -131,10 +134,14 @@ export function QrShareModal({ open, pgName, inviteUrl, onClose }: QrShareModalP
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex flex-col items-center justify-center gap-1 rounded-xl border border-[var(--border)] px-2 py-2.5 text-xs font-medium hover:bg-[var(--surface-muted)]"
+            className={`inline-flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-medium transition ${
+              copied
+                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                : "border-[var(--border)] hover:bg-[var(--surface-muted)]"
+            }`}
           >
-            <Copy className="h-4 w-4" />
-            Copy
+            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+            {copied ? "Copied" : "Copy"}
           </button>
           <button
             type="button"
