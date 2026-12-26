@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { requireOwner } from "@/lib/auth";
 import { handleApiError } from "@/lib/errors";
 import { ensureSettings, okJson, serializeSettings } from "@/lib/settings";
+import { createPresignedGetUrl } from "@/lib/storage";
 import { getDb } from "@/db";
 import { tenantStays } from "@/db/schema";
 
@@ -11,13 +12,18 @@ export async function GET(req: Request) {
     const settings = await ensureSettings();
     const db = getDb();
 
-    const rows = await db
-      .select({
-        status: tenantStays.status,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(tenantStays)
-      .groupBy(tenantStays.status);
+    const [rows, bannerUrl] = await Promise.all([
+      db
+        .select({
+          status: tenantStays.status,
+          count: sql<number>`count(*)::int`,
+        })
+        .from(tenantStays)
+        .groupBy(tenantStays.status),
+      settings.bannerStorageKey
+        ? createPresignedGetUrl(settings.bannerStorageKey).catch(() => null)
+        : Promise.resolve(null),
+    ]);
 
     const counts = { requested: 0, active: 0, checkedOut: 0 };
     for (const r of rows) {
@@ -28,7 +34,7 @@ export async function GET(req: Request) {
 
     return okJson({
       owner: { email: owner.email },
-      settings: serializeSettings(settings),
+      settings: { ...serializeSettings(settings), bannerUrl },
       counts,
     });
   } catch (err) {

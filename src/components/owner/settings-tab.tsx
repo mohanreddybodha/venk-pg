@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import imageCompression from "browser-image-compression";
 import {
   Check,
   ChevronRight,
   Copy,
   FileText,
+  Image as ImageIcon,
   Loader2,
   LogOut,
   Moon,
@@ -15,6 +17,8 @@ import {
   Save,
   Share2,
   Sun,
+  Trash2,
+  Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiJson } from "@/lib/api-client";
@@ -44,6 +48,7 @@ export function SettingsTab({
 
   // Bottom-up editor sheets
   const [pgNameSheet, setPgNameSheet] = useState(false);
+  const [bannerSheet, setBannerSheet] = useState(false);
   const [termsSheet, setTermsSheet] = useState(false);
   const [graceSheet, setGraceSheet] = useState(false);
 
@@ -51,6 +56,83 @@ export function SettingsTab({
   const [termsDraft, setTermsDraft] = useState(settings.termsAndConditions);
   const [graceDraft, setGraceDraft] = useState(String(settings.overdueGraceDays));
   const [saving, setSaving] = useState(false);
+  const [bannerBusy, setBannerBusy] = useState(false);
+
+  const handleUploadBanner = async (rawFile: File) => {
+    if (!["image/jpeg", "image/png"].includes(rawFile.type)) {
+      toast.error("Only JPG and PNG images are allowed.");
+      return;
+    }
+    if (rawFile.size > 15 * 1024 * 1024) {
+      toast.error("Image is too large (max 15 MB).");
+      return;
+    }
+
+    setBannerBusy(true);
+    try {
+      const fileToUpload = await imageCompression(rawFile, {
+        maxSizeMB: 0.9,
+        maxWidthOrHeight: 1600,
+        useWebWorker: true,
+        fileType: rawFile.type === "image/png" ? "image/png" : "image/jpeg",
+        initialQuality: 0.85,
+      });
+      const mimeType: "image/jpeg" | "image/png" =
+        fileToUpload.type === "image/png" ? "image/png" : "image/jpeg";
+
+      const { storageKey, uploadUrl } = await apiJson<{
+        storageKey: string;
+        uploadUrl: string;
+      }>("/api/owner/settings/banner/presign", {
+        method: "POST",
+        body: JSON.stringify({ mimeType, sizeBytes: fileToUpload.size }),
+      });
+
+      const putRes = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": mimeType },
+        body: fileToUpload,
+      });
+      if (!putRes.ok) {
+        throw new Error("Banner upload failed. Please try again.");
+      }
+
+      const res = await apiJson<{ settings: OwnerSettings }>(
+        "/api/owner/settings/banner",
+        {
+          method: "PATCH",
+          body: JSON.stringify({ storageKey }),
+        },
+      );
+      const localPreview = URL.createObjectURL(fileToUpload);
+      onSettingsUpdated({
+        ...res.settings,
+        bannerUrl: localPreview,
+        hasBanner: true,
+      });
+      toast.success("Splash banner updated.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not upload banner.");
+    } finally {
+      setBannerBusy(false);
+    }
+  };
+
+  const handleRemoveBanner = async () => {
+    setBannerBusy(true);
+    try {
+      const res = await apiJson<{ settings: OwnerSettings }>(
+        "/api/owner/settings/banner",
+        { method: "DELETE" },
+      );
+      onSettingsUpdated(res.settings);
+      toast.success("Splash banner removed.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not remove banner.");
+    } finally {
+      setBannerBusy(false);
+    }
+  };
 
   // Confirmations
   const [confirmRegen, setConfirmRegen] = useState(false);
@@ -146,6 +228,34 @@ export function SettingsTab({
           <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--fg-muted)]">
             <Pencil className="h-4 w-4" />
           </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setBannerSheet(true)}
+          className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-[var(--surface-muted)]/60"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            {settings.bannerUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={settings.bannerUrl}
+                alt="Splash banner"
+                className="h-10 w-10 shrink-0 rounded-xl border border-[var(--border)] object-cover"
+              />
+            ) : (
+              <ImageIcon className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+            )}
+            <div className="min-w-0">
+              <p className="text-[15px] font-semibold">Splash Banner</p>
+              <p className="text-xs text-[var(--fg-muted)]">
+                {settings.bannerUrl
+                  ? "Shown above PG name when tenants open the form"
+                  : "Optional photo or deity image for welcome screen"}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-[var(--fg-muted)]" />
         </button>
 
         <button
@@ -310,6 +420,68 @@ export function SettingsTab({
             Save PG Name
           </button>
         </form>
+      </BottomSheet>
+
+      {/* Edit Splash Banner Sheet */}
+      <BottomSheet
+        open={bannerSheet}
+        title="Splash Banner"
+        description="Displayed centered above your PG name when a tenant opens the application form."
+        onClose={() => setBannerSheet(false)}
+      >
+        <div className="space-y-4">
+          {settings.bannerUrl ? (
+            <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={settings.bannerUrl}
+                alt="Splash banner preview"
+                className="max-h-56 w-full object-contain"
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border)] bg-[var(--bg)] px-4 py-10 text-center">
+              <ImageIcon className="h-8 w-8 text-[var(--fg-muted)]" />
+              <p className="mt-2 text-sm font-medium">No banner uploaded</p>
+              <p className="mt-0.5 text-xs text-[var(--fg-muted)]">
+                Upload a PG banner or image (JPG or PNG).
+              </p>
+            </div>
+          )}
+
+          <div className="flex gap-2">
+            {settings.bannerUrl && (
+              <button
+                type="button"
+                disabled={bannerBusy}
+                onClick={() => void handleRemoveBanner()}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-red-500/35 bg-transparent px-4 text-xs font-semibold text-red-500 transition active:scale-95 disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remove
+              </button>
+            )}
+            <label className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] transition active:scale-[0.98]">
+              {bannerBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              {settings.bannerUrl ? "Change Banner" : "Upload Banner"}
+              <input
+                type="file"
+                accept="image/jpeg,image/png"
+                disabled={bannerBusy}
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) void handleUploadBanner(file);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+        </div>
       </BottomSheet>
 
       {/* Edit Terms & Conditions Sheet */}

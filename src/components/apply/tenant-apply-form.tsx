@@ -44,6 +44,7 @@ interface PublicFloor {
 
 interface PublicApplyData {
   pgName: string;
+  bannerUrl?: string | null;
   termsAndConditions: string;
   termsVersion: number;
   todayIST: string;
@@ -592,6 +593,24 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
               introPhase === "dock" ? "opacity-0" : "opacity-100"
             }`}
           />
+          {data.bannerUrl && (
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none fixed left-1/2 z-50 -translate-x-1/2 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                introPhase === "dock"
+                  ? "-translate-y-full scale-90 opacity-0"
+                  : "-translate-y-1/2 scale-100 opacity-100"
+              }`}
+              style={{ top: "28dvh" }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={data.bannerUrl}
+                alt=""
+                className="max-h-[26dvh] max-w-[78vw] rounded-2xl object-contain shadow-sm"
+              />
+            </div>
+          )}
           <div
             aria-hidden="true"
             className="pointer-events-none fixed z-50 transition-all duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
@@ -604,7 +623,7 @@ export function TenantApplyForm({ inviteToken }: { inviteToken: string }) {
                     maxWidth: "calc(100vw - 130px)",
                   }
                 : {
-                    top: "46dvh",
+                    top: data.bannerUrl ? "52dvh" : "46dvh",
                     left: "50%",
                     transform: "translate(-50%, -50%) scale(1.42)",
                     maxWidth: "82vw",

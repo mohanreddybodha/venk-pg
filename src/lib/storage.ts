@@ -43,6 +43,11 @@ export function buildStorageKey(docKind: string, mimeType: "image/jpeg" | "image
   return `stays/uploads/${docKind.toLowerCase()}-${randomUUID()}.${ext}`;
 }
 
+export function buildBannerStorageKey(mimeType: "image/jpeg" | "image/png"): string {
+  const ext = mimeType === "image/png" ? "png" : "jpg";
+  return `branding/banner-${randomUUID()}.${ext}`;
+}
+
 export async function createPresignedPutUrl(input: {
   storageKey: string;
   mimeType: "image/jpeg" | "image/png";

@@ -66,6 +66,7 @@ export function serializeSettings(row: PgSettingsRow) {
   return {
     pgName: row.pgName,
     isInitialized: row.isInitialized,
+    hasBanner: Boolean(row.bannerStorageKey),
     inviteToken: row.inviteToken,
     termsAndConditions: row.termsAndConditions,
     termsVersion: row.termsVersion,

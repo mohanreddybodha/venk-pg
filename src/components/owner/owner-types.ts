@@ -1,6 +1,8 @@
 export interface OwnerSettings {
   pgName: string;
   isInitialized: boolean;
+  hasBanner?: boolean;
+  bannerUrl?: string | null;
   inviteToken: string;
   termsAndConditions: string;
   termsVersion: number;

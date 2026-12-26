@@ -3,6 +3,7 @@ import { AppError, handleApiError } from "@/lib/errors";
 import { enforceRateLimit, safeTokenEqual } from "@/lib/rate-limit";
 import { getTodayIST } from "@/lib/dates";
 import { ensureSettings, okJson } from "@/lib/settings";
+import { createPresignedGetUrl } from "@/lib/storage";
 import { getDb } from "@/db";
 import { beds, floors, rooms, tenantStays } from "@/db/schema";
 
@@ -103,8 +104,13 @@ export async function GET(
       roomsByFloor.set(r.floorId, list);
     }
 
+    const bannerUrl = settings.bannerStorageKey
+      ? await createPresignedGetUrl(settings.bannerStorageKey).catch(() => null)
+      : null;
+
     return okJson({
       pgName: settings.pgName,
+      bannerUrl,
       termsAndConditions: settings.termsAndConditions,
       termsVersion: settings.termsVersion,
       todayIST: getTodayIST(),

@@ -16,6 +16,7 @@ export const pgSettings = pgTable("app_settings", {
   id: serial("id").primaryKey(),
   pgName: text("pg_name").notNull().default("Sri Venkateswara Men's PG"),
   isInitialized: boolean("is_initialized").notNull().default(false),
+  bannerStorageKey: text("banner_storage_key"),
   inviteToken: text("invite_token").notNull().unique(),
   termsAndConditions: text("terms_and_conditions").notNull().default(""),
   termsVersion: integer("terms_version").notNull().default(1),
